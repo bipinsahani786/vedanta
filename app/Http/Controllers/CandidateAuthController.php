@@ -67,6 +67,15 @@ class CandidateAuthController extends Controller
 
             $user->profile()->firstOrCreate($profileData);
 
+            try {
+                app(\App\Services\KrayaService::class)->syncUserLead(
+                    $user->load(['profile.category', 'profile.subject']),
+                    'Candidate Registration'
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Kraya sync failed on candidate registration: ' . $e->getMessage());
+            }
+
             // Process Referral — Priority: form input > session > cookie
             $referralCode = $request->input('referral_code')
                 ?: session('referral_code')

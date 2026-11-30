@@ -232,7 +232,13 @@ class HomeController extends Controller
             'message' => 'required|string'
         ]);
 
-        \App\Models\ContactLead::create($request->only(['name', 'email', 'phone', 'message']));
+        $contactLead = \App\Models\ContactLead::create($request->only(['name', 'email', 'phone', 'message']));
+
+        try {
+            app(\App\Services\KrayaService::class)->syncContactLead($contactLead);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Kraya sync failed on contact form: ' . $e->getMessage());
+        }
 
         // Notify Admin of new lead
         $adminUser = \App\Models\User::where('role', 'admin')->first();

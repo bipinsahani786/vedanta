@@ -42,4 +42,16 @@ return [
         'env' => env('PHONEPE_ENV', 'sandbox'),
     ],
 
+    'kraya' => [
+        'enabled' => env('KRAYA_ENABLED', false),
+        'api_key' => env('KRAYA_API_KEY', ''),
+        'leads_url' => env('KRAYA_LEADS_URL', ''),
+        'default_country_code' => env('KRAYA_DEFAULT_COUNTRY_CODE', '91'),
+        'default_stage' => env('KRAYA_DEFAULT_STAGE', 'New Leads'),
+        'default_pipeline' => env('KRAYA_DEFAULT_PIPELINE', 'Leads'),
+        'default_sequence' => env('KRAYA_DEFAULT_SEQUENCE', ''),
+        'connect_timeout' => (int) env('KRAYA_CONNECT_TIMEOUT', 3),
+        'timeout' => (int) env('KRAYA_TIMEOUT', 5),
+    ],
+
 ];

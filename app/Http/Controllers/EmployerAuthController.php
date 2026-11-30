@@ -65,6 +65,16 @@ class EmployerAuthController extends Controller
                 'contact_person' => $request->contact_person,
             ]);
 
+            try {
+                app(\App\Services\KrayaService::class)->syncUserLead(
+                    $user->load('employerProfile'),
+                    'School / Employer Registration',
+                    ['school_name' => (string) $request->school_name]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Kraya sync failed on employer registration: ' . $e->getMessage());
+            }
+
             event(new Registered($user));
             Auth::login($user);
 
