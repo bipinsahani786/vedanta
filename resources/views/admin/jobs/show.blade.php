@@ -26,8 +26,12 @@
                 <i class="fas fa-clock mr-1.5 text-xs"></i> Pending Review
             </span>
         @elseif($job->status === 'approved')
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 border border-green-200">
-                <i class="fas fa-check-circle mr-1.5 text-xs"></i> Approved
+            @php $headerVacancyMeta = $job->vacancyStatusMeta(); @endphp
+            <span id="admin-job-vacancy-badge-{{ $job->id }}"
+                  style="border-color: {{ $headerVacancyMeta['dot_hex'] }}55; background-color: {{ $headerVacancyMeta['dot_hex'] }}14; color: {{ $headerVacancyMeta['dot_hex'] }};"
+                  class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold border">
+                <span data-badge-dot class="w-2.5 h-2.5 rounded-full" style="background-color: {{ $headerVacancyMeta['dot_hex'] }};"></span>
+                <span data-badge-label>{{ $headerVacancyMeta['label'] }}</span>
             </span>
         @else
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800 border border-red-200">
@@ -314,6 +318,11 @@
             </form>
         </div>
         @endif
+
+        <!-- Manage Vacancies & Status -->
+        <div class="{{ $job->status === 'pending' ? 'mt-6' : '' }}">
+            @include('admin.jobs.partials.vacancy-status-control', ['job' => $job, 'mode' => 'card'])
+        </div>
 
         <!-- Communication Panel -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">

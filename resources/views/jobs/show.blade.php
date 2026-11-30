@@ -88,13 +88,14 @@
                     
                     <!-- Top Meta Bar: Job ID, Status, Save & Share -->
                     <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                        @php $vacancyMeta = $job->vacancyStatusMeta(); @endphp
                         <div class="flex items-center gap-2.5">
                             <span class="px-3 py-1 rounded-lg bg-blue-50 text-[#129aef] text-xs font-black tracking-wider">
                                 {{ $job->job_code }}
                             </span>
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200/60">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                Actively Hiring
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border {{ $vacancyMeta['light_badge_class'] }}">
+                                <span class="w-2 h-2 rounded-full {{ $vacancyMeta['dot_class'] }} {{ $vacancyMeta['key'] === 'live' ? 'animate-pulse' : '' }}"></span>
+                                {{ $vacancyMeta['label'] }}
                             </span>
                         </div>
 
@@ -448,13 +449,20 @@
                             <!-- Apply Action Button for Unlocked Users -->
                             @auth
                                 @if(auth()->user()->role === 'candidate')
-                                    <form action="{{ route('candidate.applications.apply', $job->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="w-full py-3.5 bg-[#129aef] hover:bg-[#0d85d4] text-white font-black rounded-xl shadow-lg shadow-[#129aef]/25 hover:shadow-[#129aef]/40 transition-all text-sm flex items-center justify-center gap-2 cursor-pointer">
-                                            <i class="fas fa-paper-plane"></i>
-                                            <span>Apply for this Position</span>
-                                        </button>
-                                    </form>
+                                    @if($job->acceptsApplications())
+                                        <form action="{{ route('candidate.applications.apply', $job->id) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="w-full py-3.5 bg-[#129aef] hover:bg-[#0d85d4] text-white font-black rounded-xl shadow-lg shadow-[#129aef]/25 hover:shadow-[#129aef]/40 transition-all text-sm flex items-center justify-center gap-2 cursor-pointer">
+                                                <i class="fas fa-paper-plane"></i>
+                                                <span>Apply for this Position</span>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <div class="p-3.5 rounded-xl border {{ $vacancyMeta['light_badge_class'] }} text-xs font-bold flex items-start gap-2.5">
+                                            <span class="w-2.5 h-2.5 rounded-full {{ $vacancyMeta['dot_class'] }} shrink-0 mt-1"></span>
+                                            <span>{{ $vacancyMeta['notice'] }}</span>
+                                        </div>
+                                    @endif
                                 @endif
                             @endauth
                         </div>
@@ -509,6 +517,14 @@
                         <div class="flex items-center justify-between pb-2 border-b border-slate-50">
                             <span class="text-slate-500 font-medium">Job Code</span>
                             <span class="font-extrabold text-slate-800">{{ $job->job_code }}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between pb-2 border-b border-slate-50">
+                            <span class="text-slate-500 font-medium">Vacancy Status</span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold border {{ $vacancyMeta['light_badge_class'] }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $vacancyMeta['dot_class'] }}"></span>
+                                {{ $vacancyMeta['label'] }}
+                            </span>
                         </div>
 
                         <div class="flex items-center justify-between pb-2 border-b border-slate-50">

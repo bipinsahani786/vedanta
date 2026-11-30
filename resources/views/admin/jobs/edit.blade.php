@@ -199,6 +199,21 @@
                     @error('city_id') <p class="text-red-400 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
 
+                <!-- Vacancy Lifecycle Status -->
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wide mb-2">
+                        <i class="fas fa-layer-group text-accent-blue mr-1"></i> Change Vacancy Status (Auto Updates Website)
+                    </label>
+                    <select name="vacancy_status" class="w-full bg-secondary-bg border border-card-border text-text-main rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-accent-blue/50 focus:border-accent-blue transition-all font-semibold">
+                        @foreach(\App\Models\JobPost::adminVacancyDropdownOptions() as $opt)
+                            <option value="{{ $opt['value'] }}" {{ old('vacancy_status', $job->resolvedVacancyStatus()) === $opt['value'] ? 'selected' : '' }}>
+                                {{ $opt['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('vacancy_status') <p class="text-red-400 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+
                 <!-- Salary Configuration (Interactive Section matching Reference Image 5) -->
                 <div class="md:col-span-2 bg-secondary-bg/50 border border-card-border rounded-2xl p-6 shadow-inner">
                     <div class="flex items-center justify-between mb-4">

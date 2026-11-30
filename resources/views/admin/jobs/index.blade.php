@@ -25,27 +25,54 @@
 <div class="text-xs font-bold uppercase tracking-wider text-text-dark/60 mb-3 flex items-center gap-2">
     <i class="fas fa-chart-bar text-accent-blue"></i> Jobs Summary
 </div>
-<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'all', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'all' ? 'border-blue-500 shadow-md ring-1 ring-blue-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-blue-500 transition-all">
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'all', 'vacancy_status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'all' ? 'border-blue-500 shadow-md ring-1 ring-blue-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-blue-500 transition-all">
         <div class="absolute inset-0 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Total Jobs</p>
         <h4 class="text-2xl font-extrabold text-blue-500 relative z-10">{{ $stats['total'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'approved', 'page' => null]) }}" class="bg-card-bg border {{ (!request('status') || request('status') === 'approved') ? 'border-green-500 shadow-md ring-1 ring-green-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-green-500 transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'approved', 'vacancy_status' => null, 'page' => null]) }}" class="bg-card-bg border {{ (!request('status') || request('status') === 'approved') && !request('vacancy_status') ? 'border-green-500 shadow-md ring-1 ring-green-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-green-500 transition-all">
         <div class="absolute inset-0 bg-green-500/5 group-hover:bg-green-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Live (Approved)</p>
         <h4 class="text-2xl font-extrabold text-green-500 relative z-10">{{ $stats['live'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'pending', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'pending' ? 'border-yellow-500 shadow-md ring-1 ring-yellow-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-yellow-500 transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'pending', 'vacancy_status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'pending' ? 'border-yellow-500 shadow-md ring-1 ring-yellow-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-yellow-500 transition-all">
         <div class="absolute inset-0 bg-yellow-500/5 group-hover:bg-yellow-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Pending Review</p>
         <h4 class="text-2xl font-extrabold text-yellow-500 relative z-10">{{ $stats['pending'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'rejected', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'rejected' ? 'border-red-500 shadow-md ring-1 ring-red-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-red-500 transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'rejected', 'vacancy_status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'rejected' ? 'border-red-500 shadow-md ring-1 ring-red-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-red-500 transition-all">
         <div class="absolute inset-0 bg-red-500/5 group-hover:bg-red-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Rejected</p>
         <h4 class="text-2xl font-extrabold text-red-500 relative z-10">{{ $stats['rejected'] }}</h4>
     </a>
+</div>
+
+{{-- Vacancy Lifecycle Status Filter Pills --}}
+@php
+    $vacancyCatalog = \App\Models\JobPost::vacancyStatusCatalog();
+@endphp
+<div class="flex flex-wrap items-center gap-2 mb-6">
+    <span class="text-[11px] font-bold uppercase tracking-wider text-text-dark/50 mr-1 flex items-center gap-1.5">
+        <i class="fas fa-layer-group text-accent-blue"></i> Vacancy Status:
+    </span>
+    @foreach($vacancyCatalog as $vKey => $vMeta)
+        @php
+            $isActiveVacancyChip = request('vacancy_status') === $vKey;
+            $vCount = $vacancyStats[$vKey] ?? 0;
+        @endphp
+        <a href="{{ request()->fullUrlWithQuery(['status' => 'approved', 'vacancy_status' => $isActiveVacancyChip ? null : $vKey, 'page' => null]) }}"
+           class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all {{ $isActiveVacancyChip ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-card-bg text-text-main border-card-border hover:border-slate-400' }}">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $vMeta['dot_hex'] }};"></span>
+            <span>{{ $vMeta['label'] }}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] {{ $isActiveVacancyChip ? 'bg-white/20 text-white' : 'bg-secondary-bg text-text-dark/70' }}">{{ $vCount }}</span>
+        </a>
+    @endforeach
+    @if(request('vacancy_status'))
+        <a href="{{ request()->fullUrlWithQuery(['vacancy_status' => null, 'page' => null]) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition-colors">
+            <i class="fas fa-times-circle"></i> Clear Filter
+        </a>
+    @endif
 </div>
 
 {{-- Filter/Search Bar --}}
@@ -57,13 +84,16 @@
         @if(request('status'))
             <input type="hidden" name="status" value="{{ request('status') }}">
         @endif
+        @if(request('vacancy_status'))
+            <input type="hidden" name="vacancy_status" value="{{ request('vacancy_status') }}">
+        @endif
         
         <div class="relative w-full sm:w-72">
             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-text-dark/40 text-sm"></i>
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Search title or school..." 
                    class="w-full pl-9 pr-8 py-2 bg-secondary-bg border border-card-border rounded-xl text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-accent-blue/50 focus:border-accent-blue transition-all">
             @if(request('search'))
-                <a href="{{ route('admin.jobs.index', ['status' => request('status')]) }}" class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dark/40 hover:text-red-400 transition-colors">
+                <a href="{{ route('admin.jobs.index', array_filter(['status' => request('status'), 'vacancy_status' => request('vacancy_status')])) }}" class="absolute right-3 top-1/2 -translate-y-1/2 text-text-dark/40 hover:text-red-400 transition-colors">
                     <i class="fas fa-times"></i>
                 </a>
             @endif
@@ -148,19 +178,21 @@
                     </div>
                 </td>
                 <td>
-                    @if($job->status === 'approved')
-                        <span class="bg-green-500/10 text-green-400 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-green-500/20 uppercase tracking-wider flex items-center gap-1 w-max">
-                            <i class="fas fa-check-circle"></i> Live
-                        </span>
-                    @elseif($job->status === 'pending')
-                        <span class="bg-accent-yellow/10 text-accent-yellow px-2.5 py-1 rounded-lg text-[10px] font-bold border border-accent-yellow/20 uppercase tracking-wider flex items-center gap-1 w-max">
-                            <i class="fas fa-clock"></i> Pending
-                        </span>
-                    @else
-                        <span class="bg-red-500/10 text-red-400 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-red-500/20 uppercase tracking-wider flex items-center gap-1 w-max">
-                            <i class="fas fa-times-circle"></i> Rejected
-                        </span>
-                    @endif
+                    <div class="flex flex-col items-start gap-1.5">
+                        @if($job->status === 'approved')
+                            @include('admin.jobs.partials.vacancy-status-control', ['job' => $job, 'mode' => 'inline'])
+                        @elseif($job->status === 'pending')
+                            <span class="bg-accent-yellow/10 text-accent-yellow px-2.5 py-1 rounded-lg text-[10px] font-bold border border-accent-yellow/20 uppercase tracking-wider flex items-center gap-1 w-max">
+                                <i class="fas fa-clock"></i> Pending
+                            </span>
+                            @include('admin.jobs.partials.vacancy-status-control', ['job' => $job, 'mode' => 'inline'])
+                        @else
+                            <span class="bg-red-500/10 text-red-400 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-red-500/20 uppercase tracking-wider flex items-center gap-1 w-max">
+                                <i class="fas fa-times-circle"></i> Rejected
+                            </span>
+                            @include('admin.jobs.partials.vacancy-status-control', ['job' => $job, 'mode' => 'inline'])
+                        @endif
+                    </div>
                 </td>
                 <td class="text-text-dark/60 text-sm">
                     {{ $job->created_at->format('M d, Y') }}
@@ -232,6 +264,14 @@
     'scope' => 'jobs',
     'actionUrl' => route('admin.jobs.bulk-action'),
     'itemLabel' => 'Jobs',
+    'statusOptions' => [
+        'vacancy_live' => 'Vacancy: Live / Active',
+        'vacancy_under_review' => 'Vacancy: Under Review',
+        'vacancy_interview_ongoing' => 'Vacancy: Interview Ongoing',
+        'vacancy_on_hold' => 'Vacancy: On Hold',
+        'vacancy_hired_filled' => 'Vacancy: Hired / Filled',
+        'vacancy_reopen' => 'Reopen Vacancy',
+    ],
     'buttons' => [
         ['action' => 'approve', 'label' => 'Approve & Generate Account', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Approve selected job(s) and auto-generate employer accounts if missing?'],
         ['action' => 'reject', 'label' => 'Reject', 'icon' => 'fa-times', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Reject selected job(s)?'],

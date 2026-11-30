@@ -35,6 +35,21 @@ class JobController extends Controller
             'rejected' => (clone $baseQuery)->where('status', 'rejected')->count(),
         ];
 
+        $approvedBase = (clone $baseQuery)->where('status', 'approved');
+        $vacancyStats = [
+            JobPost::VACANCY_STATUS_LIVE => (clone $approvedBase)->where(function ($q) {
+                $q->where('vacancy_status', JobPost::VACANCY_STATUS_LIVE)->orWhereNull('vacancy_status');
+            })->count(),
+            JobPost::VACANCY_STATUS_UNDER_REVIEW => (clone $approvedBase)->where('vacancy_status', JobPost::VACANCY_STATUS_UNDER_REVIEW)->count(),
+            JobPost::VACANCY_STATUS_INTERVIEW_ONGOING => (clone $approvedBase)->where('vacancy_status', JobPost::VACANCY_STATUS_INTERVIEW_ONGOING)->count(),
+            JobPost::VACANCY_STATUS_ON_HOLD => (clone $approvedBase)->where('vacancy_status', JobPost::VACANCY_STATUS_ON_HOLD)->count(),
+            JobPost::VACANCY_STATUS_HIRED_FILLED => (clone $approvedBase)->where('vacancy_status', JobPost::VACANCY_STATUS_HIRED_FILLED)->count(),
+        ];
+
+        // Vacancy Status Filter (applies to approved/filtered listings)
+        $vacancyStatusFilter = $request->input('vacancy_status');
+        $hasValidVacancyFilter = $vacancyStatusFilter && array_key_exists($vacancyStatusFilter, JobPost::vacancyStatusCatalog());
+
         // Status Filter
         $status = $request->input('status');
         if ($status) {
@@ -44,6 +59,16 @@ class JobController extends Controller
         } else {
             // Default to live (approved) jobs when no status is provided
             $query->where('status', 'approved');
+        }
+
+        if ($hasValidVacancyFilter) {
+            if ($vacancyStatusFilter === JobPost::VACANCY_STATUS_LIVE) {
+                $query->where(function ($q) {
+                    $q->where('vacancy_status', JobPost::VACANCY_STATUS_LIVE)->orWhereNull('vacancy_status');
+                });
+            } else {
+                $query->where('vacancy_status', $vacancyStatusFilter);
+            }
         }
 
         // Sorting
@@ -59,7 +84,7 @@ class JobController extends Controller
 
         $jobs = $query->paginate(15)->withQueryString();
 
-        return view('admin.jobs.index', compact('jobs', 'stats', 'sortField', 'sortDirection'));
+        return view('admin.jobs.index', compact('jobs', 'stats', 'vacancyStats', 'vacancyStatusFilter', 'sortField', 'sortDirection'));
     }
 
     public function show(JobPost $job)
@@ -102,8 +127,13 @@ class JobController extends Controller
 
     public function bulkAction(Request $request)
     {
+        $vacancyActionNames = array_map(
+            fn (string $v) => 'vacancy_' . $v,
+            array_column(JobPost::adminVacancyDropdownOptions(), 'value')
+        );
+
         $validated = $request->validate([
-            'action' => 'required|in:approve,reject,delete',
+            'action' => 'required|in:' . implode(',', array_merge(['approve', 'reject', 'delete'], $vacancyActionNames)),
             'ids' => 'required|array|min:1',
             'ids.*' => 'integer',
         ]);
@@ -116,6 +146,16 @@ class JobController extends Controller
 
         $action = $validated['action'];
         $count = $jobs->count();
+
+        if (str_starts_with($action, 'vacancy_')) {
+            $vacancyAction = substr($action, 8);
+            $lastResult = null;
+            foreach ($jobs as $job) {
+                $lastResult = $this->applyVacancyStatusTransition($job, $vacancyAction);
+            }
+            $label = $lastResult['meta']['label'] ?? 'Updated';
+            return back()->with('success', "{$count} vacancy/vacancies updated to {$label}.");
+        }
 
         if ($action === 'approve') {
             @set_time_limit(180);
@@ -136,6 +176,72 @@ class JobController extends Controller
         return back()->with('success', "{$count} job(s) deleted successfully.");
     }
 
+    public function updateVacancyStatus(Request $request, JobPost $job)
+    {
+        $allowedValues = array_column(JobPost::adminVacancyDropdownOptions(), 'value');
+
+        $validated = $request->validate([
+            'vacancy_status' => ['required', 'string', 'in:' . implode(',', $allowedValues)],
+        ]);
+
+        $result = $this->applyVacancyStatusTransition($job, $validated['vacancy_status']);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'job_id' => $job->id,
+                'status' => $result['status'],
+                'vacancy_status' => $result['vacancy_status'],
+                'meta' => $result['meta'],
+                'updated_at_human' => $job->vacancy_status_updated_at?->diffForHumans() ?? 'Just now',
+                'message' => $result['message'],
+            ]);
+        }
+
+        return back()->with('success', $result['message']);
+    }
+
+    /**
+     * Apply a vacancy lifecycle status change (including Reopen Vacancy) consistently.
+     *
+     * @return array{status: string, vacancy_status: string, meta: array<string, mixed>, message: string}
+     */
+    private function applyVacancyStatusTransition(JobPost $job, string $action): array
+    {
+        if ($action === JobPost::VACANCY_ACTION_REOPEN) {
+            $updates = [
+                'vacancy_status' => JobPost::VACANCY_STATUS_LIVE,
+                'vacancy_status_updated_at' => now(),
+            ];
+            if ($job->status !== 'approved') {
+                $updates['status'] = 'approved';
+            }
+            $job->update($updates);
+            $job->refresh();
+
+            return [
+                'status' => $job->status,
+                'vacancy_status' => $job->resolvedVacancyStatus(),
+                'meta' => $job->vacancyStatusMeta(),
+                'message' => 'Vacancy reopened and set to Live / Active.',
+            ];
+        }
+
+        $job->update([
+            'vacancy_status' => $action,
+            'vacancy_status_updated_at' => now(),
+        ]);
+        $job->refresh();
+        $meta = $job->vacancyStatusMeta();
+
+        return [
+            'status' => $job->status,
+            'vacancy_status' => $job->resolvedVacancyStatus(),
+            'meta' => $meta,
+            'message' => 'Vacancy status updated to ' . ($meta['label'] ?? ucfirst(str_replace('_', ' ', $action))) . '.',
+        ];
+    }
+
     /**
      * Approve a single job posting, notify matched candidates/employer, and optionally create an employer account.
      *
@@ -144,7 +250,9 @@ class JobController extends Controller
     private function processSingleJobApproval(JobPost $job, bool $createAccount = false): array
     {
         $job->update([
-            'status' => 'approved'
+            'status' => 'approved',
+            'vacancy_status' => $job->vacancy_status ?: JobPost::VACANCY_STATUS_LIVE,
+            'vacancy_status_updated_at' => $job->vacancy_status_updated_at ?? now(),
         ]);
 
         // Send Job Approved Email & DB Notification to Employer
@@ -428,9 +536,11 @@ class JobController extends Controller
             'salary_rate' => 'nullable|string|max:50',
             'description' => 'nullable|string',
             'retained_image' => 'nullable|string|max:255',
+            'vacancy_status' => 'nullable|string|in:' . implode(',', array_column(JobPost::adminVacancyDropdownOptions(), 'value')),
         ]);
 
-        unset($validated['school_user_id'], $validated['retained_image']);
+        $requestedVacancyAction = $validated['vacancy_status'] ?? null;
+        unset($validated['school_user_id'], $validated['retained_image'], $validated['vacancy_status']);
 
         if ($request->hasFile('school_image')) {
             $validated['school_image'] = $request->file('school_image')->store('schools', 'public');
@@ -459,6 +569,10 @@ class JobController extends Controller
         }
 
         $job->update($validated);
+
+        if ($requestedVacancyAction !== null) {
+            $this->applyVacancyStatusTransition($job, $requestedVacancyAction);
+        }
 
         return redirect()->route('admin.jobs.show', $job->id)->with('success', 'Job post updated successfully.');
     }

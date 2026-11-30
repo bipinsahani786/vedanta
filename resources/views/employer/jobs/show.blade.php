@@ -26,9 +26,15 @@
                 </div>
                 <div>
                     @if($job->status === 'approved')
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold bg-green-500/10 text-green-500 border border-green-500/20">
-                            <span class="w-2 h-2 rounded-full bg-green-500"></span> Approved
-                        </span>
+                        @php $vacancyMeta = $job->vacancyStatusMeta(); @endphp
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold bg-green-500/10 text-green-500 border border-green-500/20">
+                                <span class="w-2 h-2 rounded-full bg-green-500"></span> Approved
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold border {{ $vacancyMeta['admin_badge_class'] }}">
+                                <span class="w-2 h-2 rounded-full {{ $vacancyMeta['dot_class'] }}"></span> {{ $vacancyMeta['label'] }}
+                            </span>
+                        </div>
                     @elseif($job->status === 'pending')
                         <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
                             <span class="w-2 h-2 rounded-full bg-blue-400"></span> Pending

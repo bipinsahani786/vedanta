@@ -63,9 +63,9 @@ class ApplicationController extends Controller
         $user = auth()->user();
         $profile = $user->profile;
 
-        // Get approved jobs
+        // Get approved jobs accepting applications
         $jobs = JobPost::with(['category', 'subject', 'city', 'state', 'qualification'])
-            ->where('status', 'approved')
+            ->acceptingApplications()
             ->whereDoesntHave('applications', function ($query) use ($user) {
                 $query->where('candidate_id', $user->id);
             })
@@ -97,6 +97,11 @@ class ApplicationController extends Controller
 
     public function apply(Request $request, JobPost $job)
     {
+        if (!$job->acceptsApplications()) {
+            $meta = $job->vacancyStatusMeta();
+            return back()->with('error', $meta['notice'] ?? 'Applications are currently closed for this vacancy.');
+        }
+
         if ($redirect = $this->ensureRegistrationComplete()) return $redirect;
 
         $user = auth()->user();

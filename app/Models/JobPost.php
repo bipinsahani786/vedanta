@@ -7,10 +7,143 @@ use Illuminate\Database\Eloquent\Model;
 
 class JobPost extends Model
 {
+    public const VACANCY_STATUS_LIVE = 'live';
+    public const VACANCY_STATUS_UNDER_REVIEW = 'under_review';
+    public const VACANCY_STATUS_INTERVIEW_ONGOING = 'interview_ongoing';
+    public const VACANCY_STATUS_ON_HOLD = 'on_hold';
+    public const VACANCY_STATUS_HIRED_FILLED = 'hired_filled';
+    public const VACANCY_ACTION_REOPEN = 'reopen';
+
     /** @use HasFactory<\Database\Factories\JobPostFactory> */
     use HasFactory;
 
     protected $guarded = [];
+
+    protected $casts = [
+        'salary_min' => 'float',
+        'salary_max' => 'float',
+        'vacancy_status_updated_at' => 'datetime',
+    ];
+
+    /**
+     * Normalized vacancy status definitions for Admin selector, Website pills, and Employer views.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function vacancyStatusCatalog(): array
+    {
+        return [
+            self::VACANCY_STATUS_LIVE => [
+                'key' => self::VACANCY_STATUS_LIVE,
+                'label' => 'Live / Active',
+                'dot_hex' => '#16a34a',
+                'dot_class' => 'bg-emerald-500',
+                'light_badge_class' => 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+                'admin_badge_class' => 'bg-green-500/10 text-green-500 border-green-500/20',
+                'accepts_applications' => true,
+                'notice' => 'Actively hiring & accepting candidate applications.',
+            ],
+            self::VACANCY_STATUS_UNDER_REVIEW => [
+                'key' => self::VACANCY_STATUS_UNDER_REVIEW,
+                'label' => 'Under Review',
+                'dot_hex' => '#0d9488',
+                'dot_class' => 'bg-teal-500',
+                'light_badge_class' => 'bg-teal-50 text-teal-700 border-teal-200/70',
+                'admin_badge_class' => 'bg-teal-500/10 text-teal-400 border-teal-500/20',
+                'accepts_applications' => true,
+                'notice' => 'Applications are currently under review.',
+            ],
+            self::VACANCY_STATUS_INTERVIEW_ONGOING => [
+                'key' => self::VACANCY_STATUS_INTERVIEW_ONGOING,
+                'label' => 'Interview Ongoing',
+                'dot_hex' => '#7c3aed',
+                'dot_class' => 'bg-purple-500',
+                'light_badge_class' => 'bg-purple-50 text-purple-700 border-purple-200/70',
+                'admin_badge_class' => 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+                'accepts_applications' => true,
+                'notice' => 'Shortlisted interviews are currently ongoing.',
+            ],
+            self::VACANCY_STATUS_ON_HOLD => [
+                'key' => self::VACANCY_STATUS_ON_HOLD,
+                'label' => 'On Hold',
+                'dot_hex' => '#d97706',
+                'dot_class' => 'bg-amber-500',
+                'light_badge_class' => 'bg-amber-50 text-amber-700 border-amber-200/70',
+                'admin_badge_class' => 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+                'accepts_applications' => false,
+                'notice' => 'This vacancy is temporarily placed On Hold.',
+            ],
+            self::VACANCY_STATUS_HIRED_FILLED => [
+                'key' => self::VACANCY_STATUS_HIRED_FILLED,
+                'label' => 'Hired / Filled',
+                'dot_hex' => '#dc2626',
+                'dot_class' => 'bg-rose-500',
+                'light_badge_class' => 'bg-rose-50 text-rose-700 border-rose-200/70',
+                'admin_badge_class' => 'bg-red-500/10 text-red-500 border-red-500/20',
+                'accepts_applications' => false,
+                'notice' => 'This position has been Hired / Filled.',
+            ],
+        ];
+    }
+
+    /**
+     * Selectable dropdown options including the Reopen Vacancy action shown in Admin Panel.
+     *
+     * @return array<int, array{value: string, label: string, dot_hex: string}>
+     */
+    public static function adminVacancyDropdownOptions(): array
+    {
+        $catalog = self::vacancyStatusCatalog();
+        $options = [];
+        foreach ($catalog as $key => $meta) {
+            $options[] = [
+                'value' => $key,
+                'label' => $meta['label'],
+                'dot_hex' => $meta['dot_hex'],
+            ];
+        }
+        $options[] = [
+            'value' => self::VACANCY_ACTION_REOPEN,
+            'label' => 'Reopen Vacancy',
+            'dot_hex' => '#0891b2',
+        ];
+
+        return $options;
+    }
+
+    public function resolvedVacancyStatus(): string
+    {
+        $val = (string) ($this->vacancy_status ?: self::VACANCY_STATUS_LIVE);
+        return array_key_exists($val, self::vacancyStatusCatalog()) ? $val : self::VACANCY_STATUS_LIVE;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function vacancyStatusMeta(): array
+    {
+        $catalog = self::vacancyStatusCatalog();
+        return $catalog[$this->resolvedVacancyStatus()] ?? $catalog[self::VACANCY_STATUS_LIVE];
+    }
+
+    public function acceptsApplications(): bool
+    {
+        if ($this->status !== 'approved') {
+            return false;
+        }
+
+        $meta = $this->vacancyStatusMeta();
+        return (bool) ($meta['accepts_applications'] ?? true);
+    }
+
+    public function scopeAcceptingApplications($query)
+    {
+        return $query->where('status', 'approved')
+            ->where(function ($q) {
+                $q->whereNull('vacancy_status')
+                    ->orWhereNotIn('vacancy_status', [self::VACANCY_STATUS_ON_HOLD, self::VACANCY_STATUS_HIRED_FILLED]);
+            });
+    }
 
     public function user()
     {
@@ -65,11 +198,23 @@ class JobPost extends Model
             ->groupBy('status')
             ->pluck('aggregate', 'status');
 
+        $vacancyCounts = static::query()
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId))
+            ->where('status', 'approved')
+            ->selectRaw("COALESCE(vacancy_status, 'live') as vstatus, COUNT(*) as aggregate")
+            ->groupBy('vstatus')
+            ->pluck('aggregate', 'vstatus');
+
         return [
             'total' => (int) $counts->sum(),
             'live' => (int) ($counts['approved'] ?? 0),
             'pending' => (int) ($counts['pending'] ?? 0),
             'rejected' => (int) ($counts['rejected'] ?? 0),
+            'vacancy_live' => (int) ($vacancyCounts[self::VACANCY_STATUS_LIVE] ?? 0),
+            'under_review' => (int) ($vacancyCounts[self::VACANCY_STATUS_UNDER_REVIEW] ?? 0),
+            'interview_ongoing' => (int) ($vacancyCounts[self::VACANCY_STATUS_INTERVIEW_ONGOING] ?? 0),
+            'on_hold' => (int) ($vacancyCounts[self::VACANCY_STATUS_ON_HOLD] ?? 0),
+            'hired_filled' => (int) ($vacancyCounts[self::VACANCY_STATUS_HIRED_FILLED] ?? 0),
         ];
     }
 
@@ -111,11 +256,6 @@ class JobPost extends Model
     {
         return $this->hasMany(SavedJob::class, 'job_post_id');
     }
-
-    protected $casts = [
-        'salary_min' => 'float',
-        'salary_max' => 'float',
-    ];
 
     /**
      * Unique display code for job (e.g. #JOB-1030)

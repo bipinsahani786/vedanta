@@ -535,6 +535,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('jobs/bulk-action', [App\Http\Controllers\Admin\JobController::class, 'bulkAction'])->name('jobs.bulk-action');
     Route::post('jobs/{job}/approve', [App\Http\Controllers\Admin\JobController::class, 'approve'])->name('jobs.approve');
     Route::post('jobs/{job}/reject', [App\Http\Controllers\Admin\JobController::class, 'reject'])->name('jobs.reject');
+    Route::post('jobs/{job}/vacancy-status', [App\Http\Controllers\Admin\JobController::class, 'updateVacancyStatus'])->name('jobs.vacancy-status');
     Route::get('jobs/{job}/candidates/search', [App\Http\Controllers\Admin\JobController::class, 'searchCandidates'])->name('jobs.candidates.search');
     Route::post('jobs/{job}/send-message', [App\Http\Controllers\Admin\JobController::class, 'sendMessage'])->name('jobs.send-message');
 

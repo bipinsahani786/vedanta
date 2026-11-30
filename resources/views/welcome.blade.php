@@ -510,9 +510,10 @@
                         <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#129aef] text-[11px] font-black tracking-wider">
                             {{ $job->job_code }}
                         </span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200/50">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            Actively Hiring
+                        @php $vacancyMeta = $job->vacancyStatusMeta(); @endphp
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold border {{ $vacancyMeta['light_badge_class'] }}">
+                            <span class="w-1.5 h-1.5 rounded-full {{ $vacancyMeta['dot_class'] }}"></span>
+                            {{ $vacancyMeta['label'] }}
                         </span>
                     </div>
 

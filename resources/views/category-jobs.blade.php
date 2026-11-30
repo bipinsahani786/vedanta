@@ -7,7 +7,7 @@
                 {{ $category->name }}
             </h2>
             <p class="text-blue-600 font-medium mb-6 text-center">
-                {{ $jobs->count() }} Active Jobs
+                {{ $jobs->filter(fn ($j) => $j->acceptsApplications())->count() }} Active Jobs
             </p>
             
             @if(isset($subjects) && $subjects->count() > 0)
@@ -32,6 +32,17 @@
                         <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
                         <div class="p-6 flex-grow flex flex-col">
+                            @php $vacancyMeta = $job->vacancyStatusMeta(); @endphp
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#129aef] text-[11px] font-black tracking-wider">
+                                    {{ $job->job_code }}
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold border {{ $vacancyMeta['light_badge_class'] }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $vacancyMeta['dot_class'] }}"></span>
+                                    {{ $vacancyMeta['label'] }}
+                                </span>
+                            </div>
+
                             <!-- Job Title & Badges -->
                             <div class="flex justify-between items-start mb-4 gap-2">
                                 <h3 class="text-xl font-bold text-gray-900 leading-tight group-hover:text-blue-600 transition-colors line-clamp-2">

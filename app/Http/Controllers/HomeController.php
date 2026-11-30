@@ -21,14 +21,14 @@ class HomeController extends Controller
             ->get();
             
         $categories = Category::where('is_active', true)->withCount(['jobs' => function ($query) {
-            $query->where('status', 'approved');
+            $query->acceptingApplications();
         }])->get();
 
         $services = Service::where('is_active', true)->get();
         $testimonials = Testimonial::where('is_active', true)->latest()->get();
         $clients = ClientLogo::where('is_active', true)->latest()->get();
 
-        $totalJobs = JobPost::where('status', 'approved')->count();
+        $totalJobs = JobPost::acceptingApplications()->count();
         $totalApplications = \App\Models\JobApplication::count();
         $totalEmployers = \App\Models\User::where('role', 'employer')->count();
 
@@ -153,6 +153,17 @@ class HomeController extends Controller
 
         if ($request->filled('job_type')) {
             $query->where('job_type', $request->job_type);
+        }
+
+        $vacancyStatus = $request->input('vacancy_status');
+        if ($vacancyStatus && array_key_exists($vacancyStatus, JobPost::vacancyStatusCatalog())) {
+            if ($vacancyStatus === JobPost::VACANCY_STATUS_LIVE) {
+                $query->where(function ($q) {
+                    $q->where('vacancy_status', JobPost::VACANCY_STATUS_LIVE)->orWhereNull('vacancy_status');
+                });
+            } else {
+                $query->where('vacancy_status', $vacancyStatus);
+            }
         }
 
         $sort = $request->get('sort', 'latest');

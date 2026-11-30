@@ -214,8 +214,28 @@
                 </span>
             </div>
 
-            <!-- Right Controls: Sort by + Grid/List Toggle -->
-            <div class="flex items-center gap-3 self-end sm:self-auto">
+            <!-- Right Controls: Status Filter + Sort by + Grid/List Toggle -->
+            <div class="flex flex-wrap items-center gap-3 self-end sm:self-auto">
+                <!-- Vacancy Status Filter -->
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-slate-700 select-none">Status</span>
+                    <div class="relative">
+                        <select id="vacancy_status_filter"
+                                onchange="(function(val){ const u = new URL(window.location.href); if(val){ u.searchParams.set('vacancy_status', val); } else { u.searchParams.delete('vacancy_status'); } u.searchParams.delete('page'); window.location.href = u.toString(); })(this.value)"
+                                class="appearance-none bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl pl-3.5 pr-8 py-2 text-xs sm:text-sm font-semibold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-[#129aef]/20 cursor-pointer transition-all">
+                            <option value="">All Statuses</option>
+                            @foreach(\App\Models\JobPost::vacancyStatusCatalog() as $vKey => $vMeta)
+                                <option value="{{ $vKey }}" {{ request('vacancy_status') === $vKey ? 'selected' : '' }}>{{ $vMeta['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <div class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Sort by Dropdown (Exact match to Reference Image) -->
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-semibold text-slate-700 select-none">Sort by</span>
@@ -283,13 +303,14 @@
                 <div :class="viewMode === 'list' ? 'flex-1 min-w-0' : ''">
                     <!-- Card Top Meta: Job Code, Status, Bookmark (in Grid view) -->
                     <div class="flex items-center justify-between gap-2 mb-3">
-                        <div class="flex items-center gap-2">
+                        @php $vacancyMeta = $job->vacancyStatusMeta(); @endphp
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#129aef] text-[11px] font-black tracking-wider">
                                 {{ $job->job_code }}
                             </span>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200/50">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                Actively Hiring
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold border {{ $vacancyMeta['light_badge_class'] }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $vacancyMeta['dot_class'] }}"></span>
+                                {{ $vacancyMeta['label'] }}
                             </span>
                         </div>
                         
@@ -388,7 +409,11 @@
                     @endif
 
                     <div class="flex items-center gap-2 w-full">
-                        @if($isJobUnlocked)
+                        @if(!$job->acceptsApplications())
+                            <span class="flex-1 py-2.5 px-4 bg-slate-100 text-slate-600 rounded-xl font-bold text-xs text-center border border-slate-200 cursor-not-allowed">
+                                {{ $vacancyMeta['label'] }} &bull; Applications Paused
+                            </span>
+                        @elseif($isJobUnlocked)
                             <a href="{{ route('jobs.show', $job->id) }}" class="flex-1 py-2.5 px-4 bg-[#129aef] hover:bg-[#0d85d4] text-white rounded-xl font-extrabold text-xs text-center transition-all shadow-sm">
                                 Apply with Vedanta
                             </a>
