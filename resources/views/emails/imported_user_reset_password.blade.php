@@ -1,13 +1,6 @@
-@php
-    $logoPath = public_path('images/logo.png');
-    $logoBytes = is_file($logoPath) ? @file_get_contents($logoPath) : false;
-    $logoSrc = ($logoBytes !== false && $logoBytes !== '' && isset($message) && $message instanceof \Illuminate\Mail\Message)
-        ? $message->embedData($logoBytes, 'vedanta-logo.png', 'image/png')
-        : url('/images/logo.png');
-@endphp
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 24px;">
-    <img src="{{ $logoSrc }}" alt="Vedanta Placement Agency" width="46" height="60" style="height: 60px; width: auto; max-width: 100%; display: inline-block; border: 0; outline: none;">
+    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 54px; max-width: 100%; width: auto;">
 </div>
 
 # Welcome to Vedanta Placement Agency®
