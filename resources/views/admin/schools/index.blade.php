@@ -128,6 +128,14 @@
         <!-- Cards Grid View -->
         <div x-show="viewMode === 'cards'" x-cloak class="p-5">
             @if($schools->count() > 0)
+                <div class="mb-4 flex items-center justify-between px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer select-none">
+                        <input type="checkbox" data-bulk-master="schools" onchange="AdminBulk.toggleAll('schools', this)"
+                               class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        <span>Select All Schools on Page</span>
+                    </label>
+                    <span class="text-[11px] text-gray-400">Select cards for bulk status or delete actions</span>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     @foreach($schools as $school)
                         @php
@@ -144,6 +152,8 @@
                             <div>
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="flex items-center gap-3 min-w-0">
+                                        <input type="checkbox" value="{{ $school->id }}" data-bulk-cb="schools" onchange="AdminBulk.sync('schools', this)"
+                                               class="w-4 h-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
                                         <button type="button"
                                                 onclick='openAdminPhotoModal(@json($schoolTitle), @json("School #" . $school->id), @json($logoUrl), @json($photoUploadUrl), "School Logo / Photo")'
                                                 class="relative group shrink-0 rounded-xl focus:outline-none cursor-pointer"
@@ -231,6 +241,10 @@
             <table class="min-w-full divide-y divide-gray-100 text-sm">
                 <thead class="bg-gray-50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                     <tr>
+                        <th class="px-4 py-3 w-10 text-center">
+                            <input type="checkbox" data-bulk-master="schools" onchange="AdminBulk.toggleAll('schools', this)"
+                                   class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                        </th>
                         <th class="px-6 py-3 text-left">School &amp; Photo</th>
                         <th class="px-6 py-3 text-left">Contact &amp; Address</th>
                         <th class="px-6 py-3 text-left">Saved Profile Fields</th>
@@ -251,6 +265,10 @@
                             $hasPhoto = !empty($sp?->logo_path);
                         @endphp
                         <tr class="hover:bg-gray-50/70 transition-colors">
+                            <td class="px-4 py-4 align-top w-10 text-center">
+                                <input type="checkbox" value="{{ $school->id }}" data-bulk-cb="schools" onchange="AdminBulk.sync('schools', this)"
+                                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                            </td>
                             <td class="px-6 py-4 align-top">
                                 <div class="flex items-start gap-3">
                                     <button type="button"
@@ -360,7 +378,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                            <td colspan="6" class="px-6 py-12 text-center text-gray-400">
                                 <i class="fas fa-school text-3xl mb-2 block text-gray-200"></i>
                                 No school accounts found.
                             </td>
@@ -377,6 +395,17 @@
         @endif
     </div>
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'schools',
+    'actionUrl' => route('admin.schools.bulk-action'),
+    'itemLabel' => 'Schools',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected school account(s)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected school account(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected school account(s) and their files? This cannot be undone.'],
+    ],
+])
 
 @include('admin.crm.partials.photo-modal')
 @endsection

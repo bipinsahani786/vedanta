@@ -52,51 +52,109 @@ class ApplicationController extends Controller
             'interview_link' => 'nullable|string|max:255',
         ]);
 
-        $application = JobApplication::findOrFail($id);
-        
+        $application = JobApplication::with(['candidate', 'jobPost.user'])->findOrFail($id);
+
+        $this->applyApplicationStatusUpdate(
+            $application,
+            $request->status,
+            $request->has('remarks') ? $request->remarks : null,
+            $request->input('interview_date'),
+            $request->input('interview_link'),
+            $request->has('remarks')
+        );
+
+        return back()->with('success', 'Application status updated successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:applied,shortlisted,hold,hired,rejected,delete',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $applications = JobApplication::with(['candidate', 'jobPost.user'])->whereIn('id', $ids)->get();
+        if ($applications->isEmpty()) {
+            return back()->with('warning', 'No matching applications found.');
+        }
+
+        $action = $validated['action'];
+        $count = $applications->count();
+
+        if ($action === 'delete') {
+            foreach ($applications as $app) {
+                $app->delete();
+            }
+            return back()->with('success', "{$count} application(s) deleted successfully.");
+        }
+
+        @set_time_limit(180);
+        foreach ($applications as $application) {
+            $this->applyApplicationStatusUpdate($application, $action);
+        }
+
+        return back()->with('success', "{$count} application(s) updated to " . ucfirst($action) . ' successfully.');
+    }
+
+    private function applyApplicationStatusUpdate(
+        JobApplication $application,
+        string $status,
+        ?string $remarks = null,
+        ?string $interviewDate = null,
+        ?string $interviewLink = null,
+        bool $hasRemarksInput = false
+    ): void {
         $oldStatus = $application->status;
-        $application->status = $request->status;
-        
-        if ($request->has('remarks')) {
-            $application->remarks = $request->remarks;
+        $application->status = $status;
+
+        if ($hasRemarksInput) {
+            $application->remarks = $remarks;
         }
 
         $isNewSchedule = false;
         $isRescheduled = false;
-        if ($request->has('interview_date') && !empty($request->interview_date)) {
-            $formattedNewDate = \Carbon\Carbon::parse($request->interview_date)->format('Y-m-d H:i');
+        if (!empty($interviewDate)) {
+            $formattedNewDate = \Carbon\Carbon::parse($interviewDate)->format('Y-m-d H:i');
             $formattedOldDate = $application->interview_date ? $application->interview_date->format('Y-m-d H:i') : null;
             if ($formattedOldDate === null) {
                 $isNewSchedule = true;
             } elseif ($formattedOldDate !== $formattedNewDate) {
                 $isRescheduled = true;
             }
-            $application->interview_date = $request->interview_date;
-            $application->interview_link = $request->interview_link;
-        } else if ($request->status === 'applied') {
-            // Optional: Clear schedule if status is set back to applied
+            $application->interview_date = $interviewDate;
+            $application->interview_link = $interviewLink;
+        } elseif ($status === 'applied') {
             $application->interview_date = null;
             $application->interview_link = null;
         }
 
-        if ($request->status === 'shortlisted' && $oldStatus !== 'shortlisted') {
+        if ($status === 'shortlisted' && $oldStatus !== 'shortlisted') {
             $application->is_forwarded = true;
-            // Send ApplicationForwarded to Candidate
-            Mail::to($application->candidate->email)->send(new ApplicationForwarded($application));
-            
-            // Note: Send CandidateForwardedMail to School
-            $employerEmail = $application->jobPost->user->email ?? $application->jobPost->email;
-            if ($employerEmail) {
-                Mail::to($employerEmail)->send(new \App\Mail\CandidateForwardedMail($application));
+            try {
+                if ($application->candidate?->email) {
+                    Mail::to($application->candidate->email)->send(new ApplicationForwarded($application));
+                }
+                $employerEmail = $application->jobPost?->user?->email ?? $application->jobPost?->email;
+                if ($employerEmail) {
+                    Mail::to($employerEmail)->send(new \App\Mail\CandidateForwardedMail($application));
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Application shortlist mail failed: ' . $e->getMessage());
             }
-        } elseif ($request->status !== $oldStatus) {
-            // For other status changes, send the generic ApplicationStatusMail
-            Mail::to($application->candidate->email)->send(new \App\Mail\ApplicationStatusMail($application));
+        } elseif ($status !== $oldStatus) {
+            try {
+                if ($application->candidate?->email) {
+                    Mail::to($application->candidate->email)->send(new \App\Mail\ApplicationStatusMail($application));
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Application status mail failed: ' . $e->getMessage());
+            }
         }
 
-        if ($request->status !== $oldStatus) {
-            $statusText = $request->status === 'hold' ? 'placed on hold' : 'now ' . $request->status;
-            // DB Notification for Candidate Dashboard
+        if ($status !== $oldStatus && $application->jobPost) {
+            $statusText = $status === 'hold' ? 'placed on hold' : 'now ' . $status;
             \Illuminate\Support\Facades\DB::table('notifications')->insert([
                 'id' => \Illuminate\Support\Str::uuid(),
                 'type' => 'App\Notifications\ApplicationStatusUpdated',
@@ -114,8 +172,7 @@ class ApplicationController extends Controller
 
         $application->save();
 
-        // Trigger Interview Scheduled / Rescheduled lifecycle mail if date changed
-        if ($isNewSchedule) {
+        if ($isNewSchedule && $application->candidate && $application->jobPost) {
             \App\Services\CandidateLifecycleMailService::send($application->candidate, 'Interview Scheduled', [
                 'job_title' => $application->jobPost->title,
                 'school_name' => $application->jobPost->school_name ?? 'Partner Educational Institution',
@@ -123,7 +180,7 @@ class ApplicationController extends Controller
                 'interview_link' => $application->interview_link ?? route('candidate.applications.index'),
                 'remarks' => $application->remarks ?? 'Please be prepared and join 10 minutes early.',
             ]);
-        } elseif ($isRescheduled) {
+        } elseif ($isRescheduled && $application->candidate && $application->jobPost) {
             \App\Services\CandidateLifecycleMailService::send($application->candidate, 'Interview Rescheduled', [
                 'job_title' => $application->jobPost->title,
                 'school_name' => $application->jobPost->school_name ?? 'Partner Educational Institution',
@@ -133,16 +190,13 @@ class ApplicationController extends Controller
             ]);
         }
 
-        // Advance Referral Funnel Stage
         if ($application->candidate) {
-            if ($request->status === 'hired') {
+            if ($status === 'hired') {
                 \App\Services\ReferralService::advanceStage($application->candidate, 'selected');
-            } elseif ($application->interview_date || $request->status === 'shortlisted') {
+            } elseif ($application->interview_date || $status === 'shortlisted') {
                 \App\Services\ReferralService::advanceStage($application->candidate, 'interview_scheduled');
             }
         }
-
-        return back()->with('success', 'Application status updated successfully.');
     }
 
     public function destroy($id)

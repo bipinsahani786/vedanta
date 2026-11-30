@@ -73,6 +73,10 @@
     <table class="w-full text-left border-collapse admin-table">
         <thead>
             <tr>
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="states" onchange="AdminBulk.toggleAll('states', this)"
+                           class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 @php
                     $route = 'admin.states.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
@@ -123,6 +127,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($states as $state)
             <tr>
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $state->id }}" data-bulk-cb="states" onchange="AdminBulk.sync('states', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-accent-blue focus:ring-accent-blue cursor-pointer">
+                </td>
                 <td class="font-medium text-text-dark/50">#{{ $state->id }}</td>
                 <td class="font-semibold text-text-main">{{ $state->name }}</td>
                 <td>
@@ -166,6 +174,17 @@
 <div class="mt-4">
     {{ $states->links() }}
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'states',
+    'actionUrl' => route('admin.states.bulk-action'),
+    'itemLabel' => 'States',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected state(s)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected state(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected state(s)? This cannot be undone.'],
+    ],
+])
 
 <!-- Modal -->
 <div x-show="showModal" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;">

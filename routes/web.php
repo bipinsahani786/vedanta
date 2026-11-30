@@ -520,13 +520,19 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Master Data
     Route::resource('categories', CategoryController::class);
+    Route::post('categories/bulk-action', [CategoryController::class, 'bulkAction'])->name('categories.bulk-action');
     Route::resource('subjects', SubjectController::class);
+    Route::post('subjects/bulk-action', [SubjectController::class, 'bulkAction'])->name('subjects.bulk-action');
     Route::resource('qualifications', QualificationController::class);
+    Route::post('qualifications/bulk-action', [QualificationController::class, 'bulkAction'])->name('qualifications.bulk-action');
     Route::resource('states', StateController::class);
+    Route::post('states/bulk-action', [StateController::class, 'bulkAction'])->name('states.bulk-action');
     Route::resource('cities', CityController::class);
+    Route::post('cities/bulk-action', [CityController::class, 'bulkAction'])->name('cities.bulk-action');
 
     // Job Posts
     Route::resource('jobs', App\Http\Controllers\Admin\JobController::class);
+    Route::post('jobs/bulk-action', [App\Http\Controllers\Admin\JobController::class, 'bulkAction'])->name('jobs.bulk-action');
     Route::post('jobs/{job}/approve', [App\Http\Controllers\Admin\JobController::class, 'approve'])->name('jobs.approve');
     Route::post('jobs/{job}/reject', [App\Http\Controllers\Admin\JobController::class, 'reject'])->name('jobs.reject');
     Route::get('jobs/{job}/candidates/search', [App\Http\Controllers\Admin\JobController::class, 'searchCandidates'])->name('jobs.candidates.search');
@@ -564,6 +570,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Standalone Agreements (No candidate registration/payment prerequisite)
     Route::get('/agreements', [StandaloneAgreementController::class, 'index'])->name('standalone-agreements.index');
     Route::post('/agreements/send', [StandaloneAgreementController::class, 'store'])->name('standalone-agreements.store');
+    Route::post('/agreements/bulk-action', [StandaloneAgreementController::class, 'bulkAction'])->name('standalone-agreements.bulk-action');
     Route::post('/agreements/{agreement}/resend', [StandaloneAgreementController::class, 'resend'])->name('standalone-agreements.resend');
     Route::post('/agreements/{agreement}/expire', [StandaloneAgreementController::class, 'expire'])->name('standalone-agreements.expire');
     Route::get('/agreements/{agreement}/pdf', [StandaloneAgreementController::class, 'pdf'])->name('standalone-agreements.pdf');
@@ -576,12 +583,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // School Candidate Profile Access Requests & Audit Log
     Route::get('/access-requests', [CandidateAccessRequestController::class, 'index'])->name('access-requests.index');
+    Route::post('/access-requests/bulk-action', [CandidateAccessRequestController::class, 'bulkAction'])->name('access-requests.bulk-action');
     Route::get('/access-requests/{id}', [CandidateAccessRequestController::class, 'show'])->name('access-requests.show');
     Route::post('/access-requests/{id}/review', [CandidateAccessRequestController::class, 'review'])->name('access-requests.review');
 
     // Per-School Candidate Sharing Files & Categories
     Route::get('/sharing-files', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'index'])->name('sharing-files.index');
     Route::post('/sharing-files', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'store'])->name('sharing-files.store');
+    Route::post('/sharing-files/bulk-action', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'bulkAction'])->name('sharing-files.bulk-action');
     Route::get('/sharing-files/{id}', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'show'])->name('sharing-files.show');
     Route::put('/sharing-files/{id}', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'update'])->name('sharing-files.update');
     Route::delete('/sharing-files/{id}', [App\Http\Controllers\Admin\SchoolSharingFileController::class, 'destroy'])->name('sharing-files.destroy');
@@ -594,10 +603,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Applications & Transactions
     Route::get('/applications', [App\Http\Controllers\Admin\ApplicationController::class, 'index'])->name('applications.index');
+    Route::post('/applications/bulk-action', [App\Http\Controllers\Admin\ApplicationController::class, 'bulkAction'])->name('applications.bulk-action');
     Route::post('/applications/{id}/status', [App\Http\Controllers\Admin\ApplicationController::class, 'updateStatus'])->name('applications.status.update');
 
     // Email Templates
     Route::resource('email-templates', EmailTemplateController::class);
+    Route::post('email-templates/bulk-action', [EmailTemplateController::class, 'bulkAction'])->name('email-templates.bulk-action');
     Route::get('email-templates/api/{id}', [EmailTemplateController::class, 'getTemplate'])->name('email-templates.api');
 
     // Bulk Email
@@ -621,6 +632,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/schools', [SchoolCrmController::class, 'index'])->name('schools.index');
     Route::get('/schools/create', [SchoolCrmController::class, 'create'])->name('schools.create');
     Route::post('/schools/quick-store', [SchoolCrmController::class, 'quickStore'])->name('schools.quick-store');
+    Route::post('/schools/bulk-action', [SchoolCrmController::class, 'bulkAction'])->name('schools.bulk-action');
     Route::post('/schools', [SchoolCrmController::class, 'store'])->name('schools.store');
     Route::get('/schools/{id}', [SchoolCrmController::class, 'show'])->name('schools.show');
     Route::get('/schools/{id}/edit', [SchoolCrmController::class, 'edit'])->name('schools.edit');
@@ -641,12 +653,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users/import/chunk', [UserController::class, 'importChunk'])->name('users.import.chunk');
     Route::post('/users/import/emails-chunk', [UserController::class, 'importEmailChunk'])->name('users.import.emails-chunk');
     Route::post('/users/import/finish', [UserController::class, 'importFinish'])->name('users.import.finish');
+    Route::post('/users/bulk-action', [UserController::class, 'bulkAction'])->name('users.bulk-action');
     Route::post('/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/users/{id}/impersonate', [UserController::class, 'impersonate'])->name('users.impersonate');
 
     // Notification Management
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/bulk-action', [NotificationController::class, 'bulkAction'])->name('notifications.bulk-action');
     Route::get('/notifications/{id}/mark-read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
     Route::get('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
 
@@ -656,8 +670,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::resource('services', ServiceController::class)->except(['create', 'show', 'edit']);
     Route::resource('testimonials', TestimonialController::class)->except(['create', 'show', 'edit']);
+    Route::post('testimonials/bulk-action', [TestimonialController::class, 'bulkAction'])->name('testimonials.bulk-action');
     Route::resource('clients', ClientLogoController::class)->except(['create', 'show', 'edit'])->parameters(['clients' => 'clientLogo']);
+    Route::post('clients/bulk-action', [ClientLogoController::class, 'bulkAction'])->name('clients.bulk-action');
     Route::resource('announcements', App\Http\Controllers\Admin\AnnouncementController::class)->except(['create', 'show', 'edit']);
+    Route::post('announcements/bulk-action', [App\Http\Controllers\Admin\AnnouncementController::class, 'bulkAction'])->name('announcements.bulk-action');
     Route::patch('announcements/{announcement}/toggle', [App\Http\Controllers\Admin\AnnouncementController::class, 'toggle'])->name('announcements.toggle');
     Route::get('whatsapp-channel', [App\Http\Controllers\Admin\WhatsAppChannelController::class, 'edit'])->name('whatsapp-channel.edit');
     Route::put('whatsapp-channel', [App\Http\Controllers\Admin\WhatsAppChannelController::class, 'update'])->name('whatsapp-channel.update');

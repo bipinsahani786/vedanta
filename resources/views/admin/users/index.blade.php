@@ -151,6 +151,10 @@
             <table class="w-full admin-table text-left">
                 <thead>
                     <tr>
+                        <th class="w-10 text-center">
+                            <input type="checkbox" data-bulk-master="users" onchange="AdminBulk.toggleAll('users', this)"
+                                   class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                        </th>
                         <th>Name</th>
                         <th>Email</th>
                         <th>Role</th>
@@ -162,6 +166,10 @@
                 <tbody class="divide-y divide-gray-100">
                     @forelse($users as $user)
                         <tr>
+                            <td class="w-10 text-center">
+                                <input type="checkbox" value="{{ $user->id }}" data-bulk-cb="users" onchange="AdminBulk.sync('users', this)"
+                                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                            </td>
                             <td class="font-semibold text-gray-800">
                                 {{ $user->name }}
                                 @if($user->role === 'candidate' && $user->profile && $user->profile->is_verified)
@@ -233,7 +241,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center py-8 text-gray-500">
+                            <td colspan="7" class="text-center py-8 text-gray-500">
                                 <div class="text-4xl text-gray-200 mb-2"><i class="fas fa-users-slash"></i></div>
                                 No users found.
                             </td>
@@ -247,6 +255,24 @@
             {{ $users->links() }}
         </div>
     </div>
+
+    @include('admin.partials.bulk-select', [
+        'scope' => 'users',
+        'actionUrl' => route('admin.users.bulk-action'),
+        'itemLabel' => 'Users',
+        'totalMatching' => $users->total(),
+        'pageCount' => $users->count(),
+        'extraFilters' => [
+            'role' => request('role'),
+            'status' => request('status'),
+            'search' => request('search'),
+        ],
+        'buttons' => [
+            ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected user account(s)?'],
+            ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected user account(s)?'],
+            ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected user account(s) and their files? This cannot be undone.'],
+        ],
+    ])
 
     <!-- Import Users Modal -->
     <div id="importUsersModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/50 p-4">

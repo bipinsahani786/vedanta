@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Mail\SchoolSharingFileMail;
 use App\Models\SchoolSharingCategory;
@@ -19,6 +20,7 @@ use Throwable;
 
 class SchoolSharingFileController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function isFeatureReady(): bool
     {
         return Schema::hasTable('school_sharing_files')
@@ -330,6 +332,13 @@ class SchoolSharingFileController extends Controller
         return redirect()
             ->route('admin.sharing-files.index')
             ->with('success', "Sharing file '{$title}' deleted permanently.");
+    }
+
+    public function bulkAction(Request $request)
+    {
+        abort_unless($this->isFeatureReady(), 503);
+
+        return $this->handleBulkModelAction($request, SchoolSharingFile::class, ['activate', 'deactivate', 'delete'], null, 'sharing file', 'sharing files');
     }
 
     public function storeCategory(Request $request, $id)

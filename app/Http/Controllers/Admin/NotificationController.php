@@ -104,4 +104,29 @@ class NotificationController extends Controller
 
         return back()->with('success', 'All notifications marked as read.');
     }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:mark_read,delete',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'string|max:64',
+        ]);
+
+        $ids = array_values(array_unique(array_filter(array_map('strval', $validated['ids']))));
+        $adminIds = \App\Models\User::where('role', 'admin')->pluck('id');
+
+        $query = DB::table('notifications')
+            ->where('notifiable_type', 'App\Models\User')
+            ->whereIn('notifiable_id', $adminIds)
+            ->whereIn('id', $ids);
+
+        if ($validated['action'] === 'mark_read') {
+            $updated = (clone $query)->whereNull('read_at')->update(['read_at' => now()]);
+            return back()->with('success', "{$updated} notification(s) marked as read.");
+        }
+
+        $deleted = $query->delete();
+        return back()->with('success', "{$deleted} notification(s) deleted.");
+    }
 }

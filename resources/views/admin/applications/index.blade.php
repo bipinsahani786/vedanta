@@ -71,6 +71,10 @@
     <table class="w-full text-left border-collapse admin-table">
         <thead>
             <tr>
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="applications" onchange="AdminBulk.toggleAll('applications', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 <th>Candidate</th>
                 <th>Job Post (School)</th>
                 <th>Status</th>
@@ -82,6 +86,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($applications as $app)
             <tr class="group">
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $app->id }}" data-bulk-cb="applications" onchange="AdminBulk.sync('applications', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                </td>
                 <td>
                     <div class="font-semibold text-text-main group-hover:text-accent-blue transition-colors">{{ $app->candidate->name }}</div>
                     <div class="text-xs text-text-dark/50">{{ $app->candidate->email }}</div>
@@ -139,7 +147,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="py-16 text-center">
+                <td colspan="7" class="py-16 text-center">
                     <p class="text-text-main font-bold text-lg mb-1">No applications found</p>
                     <p class="text-text-dark/40 text-sm">Try adjusting your search criteria.</p>
                 </td>
@@ -154,6 +162,22 @@
     {{ $applications->links('pagination::tailwind') }}
 </div>
 @endif
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'applications',
+    'actionUrl' => route('admin.applications.bulk-action'),
+    'itemLabel' => 'Applications',
+    'statusOptions' => [
+        'applied' => 'New (Applied)',
+        'shortlisted' => 'Forwarded to School',
+        'hold' => 'On Hold',
+        'hired' => 'Selected (Hired)',
+        'rejected' => 'Rejected',
+    ],
+    'buttons' => [
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected application(s)? This cannot be undone.'],
+    ],
+])
 
 <!-- Update Status Modal -->
 <div id="statusModal" class="fixed inset-0 z-50 hidden" style="background-color: rgba(0,0,0,0.5);">

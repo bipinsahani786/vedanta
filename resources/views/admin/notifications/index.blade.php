@@ -5,8 +5,13 @@
 
 @section('content')
 <div class="bg-white shadow-sm sm:rounded-2xl border border-gray-100 overflow-hidden">
-    <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+    <div class="p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-bold text-gray-700 cursor-pointer select-none" title="Select All">
+                <input type="checkbox" data-bulk-master="notifications" onchange="AdminBulk.toggleAll('notifications', this)"
+                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                <span class="hidden sm:inline">Select All</span>
+            </label>
             <div class="w-9 h-9 bg-blue-50 text-accent-blue rounded-xl flex items-center justify-center">
                 <i class="fas fa-bell"></i>
             </div>
@@ -24,6 +29,8 @@
     <div class="divide-y divide-gray-50">
         @forelse($notifications as $notif)
             <div class="flex items-start gap-4 px-6 py-4 {{ $notif->read_at ? 'bg-white opacity-75' : 'bg-blue-50/30' }} hover:bg-gray-50 transition-colors">
+                <input type="checkbox" value="{{ $notif->id }}" data-bulk-cb="notifications" onchange="AdminBulk.sync('notifications', this)"
+                       class="w-4 h-4 mt-2.5 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
                 <!-- Icon -->
                 <div class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-sm
                     {{ str_contains($notif->type, 'LeadFollowUp') ? 'bg-purple-100 text-purple-600' :
@@ -110,4 +117,14 @@
         </div>
     @endif
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'notifications',
+    'actionUrl' => route('admin.notifications.bulk-action'),
+    'itemLabel' => 'Notifications',
+    'buttons' => [
+        ['action' => 'mark_read', 'label' => 'Mark Read', 'icon' => 'fa-check-double', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white'],
+        ['action' => 'delete', 'label' => 'Delete Selected', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected notification(s)?'],
+    ],
+])
 @endsection

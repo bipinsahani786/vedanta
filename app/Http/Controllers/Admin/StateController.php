@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\State;
 use Illuminate\Http\Request;
 
 class StateController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index()
     {
         $states = State::paginate(10);
@@ -36,5 +38,10 @@ class StateController extends Controller
     {
         $state->delete();
         return redirect()->route('admin.states.index')->with('success', 'State deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction($request, State::class, ['activate', 'deactivate', 'delete'], null, 'state', 'states');
     }
 }

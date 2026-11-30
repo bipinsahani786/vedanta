@@ -82,6 +82,10 @@
     <table class="w-full text-left border-collapse admin-table">
         <thead>
             <tr>
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="cities" onchange="AdminBulk.toggleAll('cities', this)"
+                           class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 @php
                     $route = 'admin.cities.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
@@ -142,6 +146,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($cities as $city)
             <tr>
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $city->id }}" data-bulk-cb="cities" onchange="AdminBulk.sync('cities', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-accent-blue focus:ring-accent-blue cursor-pointer">
+                </td>
                 <td class="font-medium text-text-dark/50">#{{ $city->id }}</td>
                 <td class="font-semibold text-text-main">{{ $city->name }}</td>
                 <td class="text-text-main">{{ $city->state->name ?? '-' }}</td>
@@ -170,7 +178,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="py-12 text-center">
+                <td colspan="7" class="py-12 text-center">
                     <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/20 text-2xl mx-auto mb-4 border border-card-border">
                         <i class="fas fa-search"></i>
                     </div>
@@ -186,6 +194,17 @@
 <div class="mt-4">
     {{ $cities->links() }}
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'cities',
+    'actionUrl' => route('admin.cities.bulk-action'),
+    'itemLabel' => 'Cities',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected city(ies)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected city(ies)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected city(ies)? This cannot be undone.'],
+    ],
+])
 
 <!-- Modal -->
 <div x-show="showModal" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;">

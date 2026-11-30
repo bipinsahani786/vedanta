@@ -67,6 +67,10 @@
                 <table class="min-w-full divide-y divide-gray-100 text-sm">
                     <thead class="bg-gray-50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                         <tr>
+                            <th class="px-4 py-3 w-10 text-center">
+                                <input type="checkbox" data-bulk-master="access-requests" onchange="AdminBulk.toggleAll('access-requests', this)"
+                                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                            </th>
                             <th class="px-6 py-3 text-left">School / Institution</th>
                             <th class="px-6 py-3 text-left">Requested Candidate</th>
                             <th class="px-6 py-3 text-left">Requested &amp; Granted Fields</th>
@@ -87,6 +91,10 @@
                                 };
                             @endphp
                             <tr class="hover:bg-gray-50/70 transition-colors">
+                                <td class="px-4 py-4 align-top w-10 text-center">
+                                    <input type="checkbox" value="{{ $req->id }}" data-bulk-cb="access-requests" onchange="AdminBulk.sync('access-requests', this)"
+                                           class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                </td>
                                 <td class="px-6 py-4 align-top">
                                     <a href="{{ $req->school ? route('admin.schools.show', $req->school->id) : '#' }}" class="font-bold text-gray-900 hover:text-blue-600 block">
                                         {{ $schoolName }}
@@ -141,7 +149,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-400">
                                     No school profile access requests found.
                                 </td>
                             </tr>
@@ -154,6 +162,16 @@
                 <div class="p-4 border-t border-gray-100">{{ $requests->links() }}</div>
             @endif
         </div>
+
+        @include('admin.partials.bulk-select', [
+            'scope' => 'access-requests',
+            'actionUrl' => route('admin.access-requests.bulk-action'),
+            'itemLabel' => 'Access Requests',
+            'buttons' => [
+                ['action' => 'approve', 'label' => 'Approve Requested Fields', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Approve requested fields on dashboard for selected access request(s)?'],
+                ['action' => 'decline', 'label' => 'Decline', 'icon' => 'fa-times', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Decline selected access request(s)?'],
+            ],
+        ])
 
         <!-- Global Access & Request History Audit Log -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

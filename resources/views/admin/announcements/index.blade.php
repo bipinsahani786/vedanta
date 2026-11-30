@@ -108,6 +108,10 @@
         <table class="w-full text-left border-collapse admin-table">
             <thead>
                 <tr>
+                    <th class="w-10 text-center">
+                        <input type="checkbox" data-bulk-master="announcements" onchange="AdminBulk.toggleAll('announcements', this)"
+                               class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                    </th>
                     <th>Notice Details</th>
                     <th>Style</th>
                     <th>Visibility</th>
@@ -135,6 +139,10 @@
                         ];
                     @endphp
                     <tr>
+                        <td class="w-10 text-center">
+                            <input type="checkbox" value="{{ $notice->id }}" data-bulk-cb="announcements" onchange="AdminBulk.sync('announcements', this)"
+                                   class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        </td>
                         <td class="max-w-md">
                             <div class="flex items-center gap-2 mb-1 flex-wrap">
                                 @if($notice->title)
@@ -203,7 +211,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="py-12 text-center">
+                        <td colspan="6" class="py-12 text-center">
                             <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/30 text-2xl mx-auto mb-4 border border-card-border">
                                 <i class="fas fa-bullhorn"></i>
                             </div>
@@ -221,6 +229,17 @@
             {{ $announcements->links('pagination::tailwind') }}
         </div>
     @endif
+
+    @include('admin.partials.bulk-select', [
+        'scope' => 'announcements',
+        'actionUrl' => route('admin.announcements.bulk-action'),
+        'itemLabel' => 'Notices',
+        'buttons' => [
+            ['action' => 'activate', 'label' => 'Show on Site', 'icon' => 'fa-eye', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Show selected notice(s) on the site?'],
+            ['action' => 'deactivate', 'label' => 'Hide', 'icon' => 'fa-eye-slash', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Hide selected notice(s) from the site?'],
+            ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected notice(s)? This cannot be undone.'],
+        ],
+    ])
 
     {{-- Create / Edit Alpine Modal --}}
     <div x-show="showModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true" style="display: none;">

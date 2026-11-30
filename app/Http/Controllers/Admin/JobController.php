@@ -95,6 +95,54 @@ class JobController extends Controller
             'create_account' => 'boolean'
         ]);
 
+        $result = $this->processSingleJobApproval($job, $request->has('create_account'));
+
+        return redirect()->route('admin.jobs.index')->with('success', $result['message']);
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:approve,reject,delete',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $jobs = JobPost::whereIn('id', $ids)->get();
+        if ($jobs->isEmpty()) {
+            return back()->with('warning', 'No matching jobs found.');
+        }
+
+        $action = $validated['action'];
+        $count = $jobs->count();
+
+        if ($action === 'approve') {
+            @set_time_limit(180);
+            foreach ($jobs as $job) {
+                $this->processSingleJobApproval($job, true);
+            }
+            return back()->with('success', "{$count} job(s) approved successfully.");
+        }
+
+        if ($action === 'reject') {
+            JobPost::whereIn('id', $jobs->pluck('id'))->update(['status' => 'rejected']);
+            return back()->with('success', "{$count} job(s) rejected.");
+        }
+
+        foreach ($jobs as $job) {
+            $job->delete();
+        }
+        return back()->with('success', "{$count} job(s) deleted successfully.");
+    }
+
+    /**
+     * Approve a single job posting, notify matched candidates/employer, and optionally create an employer account.
+     *
+     * @return array{message: string}
+     */
+    private function processSingleJobApproval(JobPost $job, bool $createAccount = false): array
+    {
         $job->update([
             'status' => 'approved'
         ]);
@@ -134,18 +182,16 @@ class JobController extends Controller
         }
 
         // Smart Job Matching: Notify Candidates with similar subject/location/category
-        $suggestedCandidates = $job->getSuggestedCandidates(50); // Get top 50 matching candidates
+        $suggestedCandidates = $job->getSuggestedCandidates(50);
 
         foreach ($suggestedCandidates as $candidateProfile) {
-            // Check if match percentage is 80 or above AND both subject & category match exactly
             if ($candidateProfile->match_percentage < 80 || !in_array('subject', $candidateProfile->matched_criteria) || !in_array('category', $candidateProfile->matched_criteria)) {
                 continue;
             }
 
             $candidate = $candidateProfile->user;
-            
+
             if ($candidate) {
-                // Insert Database Notification
                 \Illuminate\Support\Facades\DB::table('notifications')->insert([
                     'id' => Str::uuid(),
                     'type' => 'App\Notifications\JobMatched',
@@ -160,7 +206,6 @@ class JobController extends Controller
                     'updated_at' => now(),
                 ]);
 
-                // Send Email Notification
                 try {
                     \Illuminate\Support\Facades\Mail::to($candidate->email)->send(new \App\Mail\CandidateJobMatchNotification($job, $candidateProfile->match_percentage));
                 } catch (\Exception $e) {
@@ -169,14 +214,12 @@ class JobController extends Controller
             }
         }
 
-        // If the admin chose to generate an account and one doesn't exist
-        if ($request->has('create_account') && is_null($job->user_id)) {
-            // Check if user already exists
+        if ($createAccount && is_null($job->user_id)) {
             $existingUser = User::where('email', $job->email)->orWhere('phone', $job->phone)->first();
-            
+
             if (!$existingUser) {
-                $password = Str::random(8); // Auto-generate password
-                
+                $password = Str::random(8);
+
                 $user = User::create([
                     'name' => $job->contact_person,
                     'email' => $job->email,
@@ -185,26 +228,23 @@ class JobController extends Controller
                     'password' => Hash::make($password),
                 ]);
 
-                // Update job with user ID
                 $job->update(['user_id' => $user->id]);
 
-                // Fire registered event to send verification email and send password email
                 event(new \Illuminate\Auth\Events\Registered($user));
                 try {
                     \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\SchoolAccountCreatedMail($user, $password));
                 } catch (\Exception $e) {
                     \Log::error('Failed to send School Account Created email to: ' . $user->email . '. Error: ' . $e->getMessage());
                 }
-                
-                return redirect()->route('admin.jobs.index')->with('success', "Job approved and employer account created. Temporary password is: $password");
+
+                return ['message' => "Job approved and employer account created. Temporary password is: $password"];
             } else {
-                // User exists, just link it
                 $job->update(['user_id' => $existingUser->id]);
-                return redirect()->route('admin.jobs.index')->with('success', 'Job approved and linked to existing user.');
+                return ['message' => 'Job approved and linked to existing user.'];
             }
         }
 
-        return redirect()->route('admin.jobs.index')->with('success', 'Job has been approved successfully.');
+        return ['message' => 'Job has been approved successfully.'];
     }
 
     public function reject(Request $request, JobPost $job)

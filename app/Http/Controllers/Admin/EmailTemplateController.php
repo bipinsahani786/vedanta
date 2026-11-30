@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
 use Illuminate\Http\Request;
 
 class EmailTemplateController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index()
     {
         $templates = EmailTemplate::latest()->paginate(20);
@@ -54,6 +56,11 @@ class EmailTemplateController extends Controller
     {
         $emailTemplate->delete();
         return redirect()->route('admin.email-templates.index')->with('success', 'Email template deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction($request, EmailTemplate::class, ['delete'], null, 'email template', 'email templates');
     }
 
     // For AJAX fetching when selecting a template

@@ -1103,6 +1103,74 @@ class UserController extends Controller
         return back()->with('success', "User account has been {$status}.");
     }
 
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:activate,deactivate,delete',
+            'ids' => 'nullable|array',
+            'ids.*' => 'integer',
+            'select_all_matching' => 'nullable|in:0,1',
+            'excluded_ids' => 'nullable|string',
+        ]);
+
+        $selectAllMatching = ($validated['select_all_matching'] ?? '0') === '1';
+        $action = $validated['action'];
+
+        $query = User::whereIn('role', ['candidate', 'employer'])
+            ->where('id', '!=', auth()->id());
+
+        if ($selectAllMatching) {
+            $filteredIds = $this->buildFilteredUsersQuery($request)->pluck('id');
+            $query->whereIn('id', $filteredIds);
+
+            $excludedRaw = trim((string) ($validated['excluded_ids'] ?? ''));
+            if ($excludedRaw !== '') {
+                $excludedIds = array_values(array_filter(array_map('intval', explode(',', $excludedRaw))));
+                if (!empty($excludedIds)) {
+                    $query->whereNotIn('id', $excludedIds);
+                }
+            }
+        } else {
+            $ids = array_values(array_unique(array_map('intval', $validated['ids'] ?? [])));
+            if (empty($ids)) {
+                return back()->with('warning', 'Please select at least one user.');
+            }
+            $query->whereIn('id', $ids);
+        }
+
+        $targetCount = (clone $query)->count();
+        if ($targetCount === 0) {
+            return back()->with('warning', 'No eligible users matched your selection.');
+        }
+
+        if ($action === 'activate') {
+            $query->update(['is_active' => true]);
+            return back()->with('success', "{$targetCount} user account(s) activated.");
+        }
+
+        if ($action === 'deactivate') {
+            $query->update(['is_active' => false]);
+            return back()->with('success', "{$targetCount} user account(s) deactivated.");
+        }
+
+        $deletedCount = 0;
+        (clone $query)->with(['profile', 'employerProfile'])->orderBy('id')->chunkById(100, function ($chunk) use (&$deletedCount): void {
+            foreach ($chunk as $user) {
+                try {
+                    self::deleteUserAccountRecord($user);
+                    $deletedCount++;
+                } catch (Throwable $e) {
+                    Log::error('Bulk user delete failed', [
+                        'user_id' => $user->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        });
+
+        return back()->with('success', "{$deletedCount} user account(s) deleted permanently.");
+    }
+
     public function destroy($id)
     {
         $user = User::with(['profile', 'employerProfile'])->findOrFail($id);
@@ -1114,6 +1182,27 @@ class UserController extends Controller
         if ((int) $user->id === (int) auth()->id()) {
             return back()->with('error', 'Cannot delete your own logged-in account.');
         }
+
+        $deletedLabel = trim($user->name . ' (' . $user->email . ')');
+
+        try {
+            self::deleteUserAccountRecord($user);
+        } catch (Throwable $e) {
+            Log::error('Admin user delete failed', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Unable to delete user right now. Please try again.');
+        }
+
+        return back()->with('success', "User {$deletedLabel} has been deleted.");
+    }
+
+    public static function deleteUserAccountRecord(User $user): void
+    {
+        $user->loadMissing(['profile', 'employerProfile']);
 
         $filesToDelete = [];
         if ($user->profile) {
@@ -1143,38 +1232,27 @@ class UserController extends Controller
             }
         }
 
-        $deletedLabel = trim($user->name . ' (' . $user->email . ')');
         $userId = $user->id;
         $userEmail = $user->email;
 
-        try {
-            DB::transaction(function () use ($user, $userId, $userEmail): void {
-                if (Schema::hasTable('sessions')) {
-                    DB::table('sessions')->where('user_id', $userId)->delete();
-                }
+        DB::transaction(function () use ($user, $userId, $userEmail): void {
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $userId)->delete();
+            }
 
-                if ($userEmail && Schema::hasTable('password_reset_tokens')) {
-                    DB::table('password_reset_tokens')->where('email', $userEmail)->delete();
-                }
+            if ($userEmail && Schema::hasTable('password_reset_tokens')) {
+                DB::table('password_reset_tokens')->where('email', $userEmail)->delete();
+            }
 
-                if (Schema::hasTable('notifications')) {
-                    DB::table('notifications')
-                        ->where('notifiable_type', User::class)
-                        ->where('notifiable_id', $userId)
-                        ->delete();
-                }
+            if (Schema::hasTable('notifications')) {
+                DB::table('notifications')
+                    ->where('notifiable_type', User::class)
+                    ->where('notifiable_id', $userId)
+                    ->delete();
+            }
 
-                $user->delete();
-            });
-        } catch (Throwable $e) {
-            Log::error('Admin user delete failed', [
-                'user_id' => $userId,
-                'email' => $userEmail,
-                'error' => $e->getMessage(),
-            ]);
-
-            return back()->with('error', 'Unable to delete user right now. Please try again.');
-        }
+            $user->delete();
+        });
 
         foreach (array_unique($filesToDelete) as $filePath) {
             try {
@@ -1189,8 +1267,6 @@ class UserController extends Controller
                 ]);
             }
         }
-
-        return back()->with('success', "User {$deletedLabel} has been deleted.");
     }
 
     public function impersonate($id)

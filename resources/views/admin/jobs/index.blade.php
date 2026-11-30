@@ -83,6 +83,10 @@
                     $route = 'admin.jobs.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
                 @endphp
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="jobs" onchange="AdminBulk.toggleAll('jobs', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 <th>
                     <a href="{{ route($route, array_merge(request()->query(), ['sort_by' => 'title', 'order' => $order])) }}" class="flex items-center gap-2 hover:text-accent-blue transition-colors">
                         Job Title & School
@@ -121,6 +125,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($jobs as $job)
             <tr class="group">
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $job->id }}" data-bulk-cb="jobs" onchange="AdminBulk.sync('jobs', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                </td>
                 <td>
                     <div class="font-semibold text-text-main group-hover:text-accent-blue transition-colors flex items-center gap-1.5 flex-wrap">
                         <span>{{ $job->title ?? 'Untitled Job' }}</span>
@@ -198,7 +206,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="py-16 text-center">
+                <td colspan="7" class="py-16 text-center">
                     <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/20 text-3xl mx-auto mb-4 border border-card-border">
                         <i class="fas fa-briefcase"></i>
                     </div>
@@ -219,5 +227,16 @@
     {{ $jobs->links('pagination::tailwind') }}
 </div>
 @endif
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'jobs',
+    'actionUrl' => route('admin.jobs.bulk-action'),
+    'itemLabel' => 'Jobs',
+    'buttons' => [
+        ['action' => 'approve', 'label' => 'Approve & Generate Account', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Approve selected job(s) and auto-generate employer accounts if missing?'],
+        ['action' => 'reject', 'label' => 'Reject', 'icon' => 'fa-times', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Reject selected job(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected job(s)? This cannot be undone.'],
+    ],
+])
 
 @endsection

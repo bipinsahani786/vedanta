@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use Illuminate\Http\Request;
 
 class AnnouncementController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = Announcement::query();
@@ -74,6 +76,11 @@ class AnnouncementController extends Controller
         $announcement->delete();
 
         return back()->with('success', 'Notice / announcement deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction($request, Announcement::class, ['activate', 'deactivate', 'delete'], null, 'notice', 'notices');
     }
 
     private function validateAnnouncement(Request $request): array

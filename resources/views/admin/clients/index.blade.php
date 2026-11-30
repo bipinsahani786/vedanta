@@ -78,6 +78,10 @@
                     $route = 'admin.clients.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
                 @endphp
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="clients" onchange="AdminBulk.toggleAll('clients', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 <th class="w-32">Logo Preview</th>
                 <th>
                     <a href="{{ route($route, array_merge(request()->query(), ['sort_by' => 'name', 'order' => $order])) }}" class="flex items-center gap-2 hover:text-accent-blue transition-colors">
@@ -115,6 +119,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($clients as $client)
             <tr class="group">
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $client->id }}" data-bulk-cb="clients" onchange="AdminBulk.sync('clients', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                </td>
                 <td>
                     <div class="h-16 w-24 bg-white rounded-lg flex items-center justify-center p-2 shadow-sm border border-card-border">
                         <img src="{{ Storage::url($client->logo_path) }}" alt="{{ $client->name }}" class="max-h-full max-w-full object-contain filter grayscale group-hover:grayscale-0 transition-all duration-300">
@@ -146,7 +154,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="py-12 text-center">
+                <td colspan="6" class="py-12 text-center">
                     <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/20 text-2xl mx-auto mb-4 border border-card-border">
                         <i class="fas fa-building"></i>
                     </div>
@@ -165,6 +173,17 @@
     {{ $clients->links('pagination::tailwind') }}
 </div>
 @endif
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'clients',
+    'actionUrl' => route('admin.clients.bulk-action'),
+    'itemLabel' => 'Client Logos',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected client logo(s)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected client logo(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected client logo(s)? This cannot be undone.'],
+    ],
+])
 
 {{-- Alpine Modal Form --}}
     <div x-show="showModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true" style="display: none;">

@@ -189,4 +189,80 @@ class StandaloneAgreementController extends Controller
 
         return $this->pdfService->buildPdfResponse($agreement, $disposition);
     }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:resend,expire',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $agreements = StandaloneAgreement::whereIn('id', $ids)->get();
+        if ($agreements->isEmpty()) {
+            return back()->with('warning', 'No matching standalone agreements found.');
+        }
+
+        $action = $validated['action'];
+        $processed = 0;
+        $skipped = 0;
+
+        if ($action === 'expire') {
+            foreach ($agreements as $agreement) {
+                if ($agreement->isSigned()) {
+                    $skipped++;
+                    continue;
+                }
+                $agreement->update([
+                    'status' => 'expired',
+                    'expires_at' => now()->subMinute(),
+                ]);
+                $processed++;
+            }
+
+            $msg = "{$processed} agreement(s) marked as Expired.";
+            if ($skipped > 0) {
+                $msg .= " ({$skipped} already signed skipped.)";
+            }
+            return back()->with('success', $msg);
+        }
+
+        @set_time_limit(180);
+        $now = now();
+        $failedMail = 0;
+
+        foreach ($agreements as $agreement) {
+            if ($agreement->isSigned()) {
+                $skipped++;
+                continue;
+            }
+            $agreement->update([
+                'token' => StandaloneAgreement::generateUniqueToken(),
+                'status' => 'pending',
+                'resent_count' => ((int) $agreement->resent_count) + 1,
+                'resent_at' => $now,
+                'last_sent_at' => $now,
+                'expires_at' => $now->copy()->addDays(7),
+            ]);
+
+            try {
+                Mail::to($agreement->recipient_email)->send(new StandaloneAgreementMail($agreement->fresh(), 'resend'));
+            } catch (\Throwable $e) {
+                $failedMail++;
+                Log::warning('Bulk standalone agreement resend failed', ['agreement_id' => $agreement->id, 'error' => $e->getMessage()]);
+            }
+            $processed++;
+        }
+
+        $msg = "Resent signing links for {$processed} agreement(s).";
+        if ($skipped > 0) {
+            $msg .= " {$skipped} signed skipped.";
+        }
+        if ($failedMail > 0) {
+            $msg .= " ({$failedMail} email failed to deliver.)";
+        }
+
+        return back()->with('success', $msg);
+    }
 }

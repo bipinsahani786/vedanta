@@ -37,6 +37,10 @@
                     $route = 'admin.testimonials.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
                 @endphp
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="testimonials" onchange="AdminBulk.toggleAll('testimonials', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 <th class="w-16">Image</th>
                 <th class="w-1/4">
                     <a href="{{ route($route, array_merge(request()->query(), ['sort_by' => 'name', 'order' => $order])) }}" class="flex items-center gap-2 hover:text-accent-blue transition-colors">
@@ -65,6 +69,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($testimonials as $testimonial)
             <tr class="group">
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $testimonial->id }}" data-bulk-cb="testimonials" onchange="AdminBulk.sync('testimonials', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                </td>
                 <td>
                     @if($testimonial->image_path)
                         <img src="{{ Storage::url($testimonial->image_path) }}" alt="{{ $testimonial->name }}" class="w-10 h-10 rounded-full object-cover border-2 border-white shadow-sm">
@@ -110,7 +118,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="py-12 text-center">
+                <td colspan="6" class="py-12 text-center">
                     <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/20 text-2xl mx-auto mb-4 border border-card-border">
                         <i class="fas fa-star"></i>
                     </div>
@@ -129,6 +137,17 @@
     {{ $testimonials->links('pagination::tailwind') }}
 </div>
 @endif
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'testimonials',
+    'actionUrl' => route('admin.testimonials.bulk-action'),
+    'itemLabel' => 'Testimonials',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected testimonial(s)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected testimonial(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected testimonial(s)? This cannot be undone.'],
+    ],
+])
 
 <!-- Add Testimonial Modal -->
 <div id="addTestimonialModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center overflow-y-auto">

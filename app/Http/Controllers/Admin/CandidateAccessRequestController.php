@@ -252,4 +252,85 @@ class CandidateAccessRequestController extends Controller
             ->route('admin.access-requests.show', $freshRequest->id)
             ->with('success', "Profile access updated to {$freshRequest->statusLabel()} for {$schoolName}.{$emailStatusMsg}");
     }
+
+    public function bulkAction(Request $request)
+    {
+        abort_unless($this->accessService->isFeatureReady(), 503);
+
+        $validated = $request->validate([
+            'action' => 'required|in:approve,decline',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $requests = CandidateAccessRequest::with(['school.employerProfile', 'candidate.profile'])
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($requests->isEmpty()) {
+            return back()->with('warning', 'No matching access requests found.');
+        }
+
+        $action = $validated['action'];
+        $processed = 0;
+
+        foreach ($requests as $accessRequest) {
+            $school = $accessRequest->school;
+            $candidate = $accessRequest->candidate;
+            $candidateRef = $candidate?->profile?->vpa_id ?: ($candidate?->name ?? ('Candidate #' . $accessRequest->candidate_user_id));
+
+            if ($action === 'decline') {
+                $reason = 'Bulk declined by Admin.';
+                $accessRequest->update([
+                    'status' => CandidateAccessRequest::STATUS_DECLINED,
+                    'can_view_photo' => false,
+                    'can_view_full_profile' => false,
+                    'can_view_cv' => false,
+                    'can_view_contact' => false,
+                    'admin_notes' => $reason,
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+                $this->accessService->recordAccessLog($accessRequest->fresh(), 'declined', auth()->id(), $reason);
+            } else {
+                $photo = (bool) $accessRequest->requested_photo;
+                $fullProfile = (bool) $accessRequest->requested_full_profile;
+                $cv = (bool) $accessRequest->requested_cv;
+                $contact = (bool) $accessRequest->requested_contact;
+
+                if (!$photo && !$fullProfile && !$cv && !$contact) {
+                    $photo = $fullProfile = $cv = $contact = true;
+                }
+
+                $computedStatus = ($photo && $fullProfile && $cv && $contact)
+                    ? CandidateAccessRequest::STATUS_APPROVED
+                    : CandidateAccessRequest::STATUS_PARTIALLY_APPROVED;
+
+                $accessRequest->update([
+                    'status' => $computedStatus,
+                    'can_view_photo' => $photo,
+                    'can_view_full_profile' => $fullProfile,
+                    'can_view_cv' => $cv,
+                    'can_view_contact' => $contact,
+                    'delivery_method' => CandidateAccessRequest::DELIVERY_DASHBOARD,
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+                $this->accessService->recordAccessLog($accessRequest->fresh(), $computedStatus, auth()->id(), 'Bulk approved via Access Requests list.');
+            }
+
+            if ($school) {
+                try {
+                    $school->notify(new SchoolProfileAccessReviewed($accessRequest->fresh(), $candidateRef));
+                } catch (Throwable $e) {
+                    Log::warning('Failed notifying school during bulk access review', ['request_id' => $accessRequest->id, 'error' => $e->getMessage()]);
+                }
+            }
+            $processed++;
+        }
+
+        $verb = $action === 'approve' ? 'approved' : 'declined';
+        return back()->with('success', "{$processed} access request(s) {$verb} successfully.");
+    }
 }

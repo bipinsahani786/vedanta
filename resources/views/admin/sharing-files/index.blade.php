@@ -56,6 +56,10 @@
                 <table class="min-w-full divide-y divide-gray-100 text-sm">
                     <thead class="bg-gray-50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                         <tr>
+                            <th class="px-4 py-3 w-10 text-center">
+                                <input type="checkbox" data-bulk-master="sharing-files" onchange="AdminBulk.toggleAll('sharing-files', this)"
+                                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                            </th>
                             <th class="px-6 py-3 text-left">School &amp; Sharing File</th>
                             <th class="px-6 py-3 text-left">Categories</th>
                             <th class="px-6 py-3 text-left">Security &amp; Status</th>
@@ -70,6 +74,10 @@
                                 $url = $file->shareUrl();
                             @endphp
                             <tr class="hover:bg-gray-50/70 transition-colors">
+                                <td class="px-4 py-4 align-top w-10 text-center">
+                                    <input type="checkbox" value="{{ $file->id }}" data-bulk-cb="sharing-files" onchange="AdminBulk.sync('sharing-files', this)"
+                                           class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                </td>
                                 <td class="px-6 py-4 align-top">
                                     <a href="{{ route('admin.sharing-files.show', $file->id) }}" class="font-bold text-gray-900 hover:text-blue-600 block">
                                         {{ $file->title }}
@@ -127,7 +135,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-400">
                                     No school sharing files created yet. Click <strong>Create School Sharing File</strong> above to create one for a school.
                                 </td>
                             </tr>
@@ -141,6 +149,17 @@
             @endif
         </div>
     </div>
+
+    @include('admin.partials.bulk-select', [
+        'scope' => 'sharing-files',
+        'actionUrl' => route('admin.sharing-files.bulk-action'),
+        'itemLabel' => 'Sharing Files',
+        'buttons' => [
+            ['action' => 'activate', 'label' => 'Activate Links', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected sharing file link(s)?'],
+            ['action' => 'deactivate', 'label' => 'Deactivate Links', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected sharing file link(s)?'],
+            ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected school sharing file(s)? This cannot be undone.'],
+        ],
+    ])
 
     <!-- Create School Sharing File Modal -->
     <div id="createSharingFileModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">

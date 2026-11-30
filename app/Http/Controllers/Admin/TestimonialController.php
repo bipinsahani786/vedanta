@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\Testimonial;
 use Illuminate\Http\Request;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 class TestimonialController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = Testimonial::query();
@@ -103,5 +105,21 @@ class TestimonialController extends Controller
         $testimonial->delete();
         
         return back()->with('success', 'Testimonial deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction(
+            $request,
+            Testimonial::class,
+            ['activate', 'deactivate', 'delete'],
+            function (Testimonial $testimonial): void {
+                if ($testimonial->image_path) {
+                    Storage::disk('public')->delete($testimonial->image_path);
+                }
+            },
+            'testimonial',
+            'testimonials'
+        );
     }
 }

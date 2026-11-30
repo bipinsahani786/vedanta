@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\Qualification;
 use Illuminate\Http\Request;
 
 class QualificationController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = Qualification::query();
@@ -69,5 +71,10 @@ class QualificationController extends Controller
     {
         $qualification->delete();
         return redirect()->route('admin.qualifications.index')->with('success', 'Qualification deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction($request, Qualification::class, ['activate', 'deactivate', 'delete'], null, 'qualification', 'qualifications');
     }
 }

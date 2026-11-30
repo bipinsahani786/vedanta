@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\City;
 use App\Models\State;
@@ -9,6 +10,7 @@ use Illuminate\Http\Request;
 
 class CityController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = City::with('state');
@@ -48,5 +50,10 @@ class CityController extends Controller
     {
         $city->delete();
         return redirect()->route('admin.cities.index')->with('success', 'City deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction($request, City::class, ['activate', 'deactivate', 'delete'], null, 'city', 'cities');
     }
 }

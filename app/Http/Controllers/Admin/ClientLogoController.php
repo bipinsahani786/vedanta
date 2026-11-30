@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\ClientLogo;
 use Illuminate\Http\Request;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ClientLogoController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = ClientLogo::query();
@@ -94,5 +96,21 @@ class ClientLogoController extends Controller
         $clientLogo->delete();
         
         return back()->with('success', 'Client Logo deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction(
+            $request,
+            ClientLogo::class,
+            ['activate', 'deactivate', 'delete'],
+            function (ClientLogo $clientLogo): void {
+                if ($clientLogo->logo_path) {
+                    Storage::disk('public')->delete($clientLogo->logo_path);
+                }
+            },
+            'client logo',
+            'client logos'
+        );
     }
 }

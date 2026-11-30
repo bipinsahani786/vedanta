@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\HandlesBulkStatusAndDelete;
 use App\Http\Controllers\Controller;
 use App\Models\Subject;
 use App\Models\Category;
@@ -9,6 +10,7 @@ use Illuminate\Http\Request;
 
 class SubjectController extends Controller
 {
+    use HandlesBulkStatusAndDelete;
     public function index(Request $request)
     {
         $query = Subject::with('categories');
@@ -113,5 +115,17 @@ class SubjectController extends Controller
         $subject->categories()->detach();
         $subject->delete();
         return redirect()->route('admin.subjects.index')->with('success', 'Subject deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        return $this->handleBulkModelAction(
+            $request,
+            Subject::class,
+            ['activate', 'deactivate', 'delete'],
+            fn (Subject $subject) => $subject->categories()->detach(),
+            'subject',
+            'subjects'
+        );
     }
 }

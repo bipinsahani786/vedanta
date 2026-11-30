@@ -82,6 +82,10 @@
     <table class="w-full text-left border-collapse admin-table">
         <thead>
             <tr>
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="subjects" onchange="AdminBulk.toggleAll('subjects', this)"
+                           class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                </th>
                 @php
                     $route = 'admin.subjects.index';
                     $order = request('order') === 'asc' ? 'desc' : 'asc';
@@ -133,6 +137,10 @@
         <tbody class="divide-y divide-card-border">
             @forelse($subjects as $subject)
             <tr>
+                <td class="w-10 text-center">
+                    <input type="checkbox" value="{{ $subject->id }}" data-bulk-cb="subjects" onchange="AdminBulk.sync('subjects', this)"
+                           class="w-4 h-4 rounded border-slate-300 text-accent-blue focus:ring-accent-blue cursor-pointer">
+                </td>
                 <td class="font-medium text-text-dark/50">#{{ $subject->id }}</td>
                 <td class="font-semibold text-text-main">{{ $subject->name }}</td>
                 <td>
@@ -174,7 +182,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="py-12 text-center">
+                <td colspan="7" class="py-12 text-center">
                     <div class="w-16 h-16 bg-secondary-bg rounded-2xl flex items-center justify-center text-text-dark/20 text-2xl mx-auto mb-4 border border-card-border">
                         <i class="fas fa-search"></i>
                     </div>
@@ -186,6 +194,17 @@
         </tbody>
     </table>
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'subjects',
+    'actionUrl' => route('admin.subjects.bulk-action'),
+    'itemLabel' => 'Subjects',
+    'buttons' => [
+        ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected subject(s)?'],
+        ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected subject(s)?'],
+        ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected subject(s)? This cannot be undone.'],
+    ],
+])
 
 <div class="mt-4">
     {{ $subjects->links() }}

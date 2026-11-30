@@ -520,4 +520,45 @@ class SchoolCrmController extends Controller
         return redirect(route('admin.schools.show', $school->id) . '#agreement-section')
             ->with('success', 'School agreement rejected and school notified with reason.');
     }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:activate,deactivate,delete',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $action = $validated['action'];
+
+        $query = User::where('role', 'employer')->whereIn('id', $ids)->where('id', '!=', auth()->id());
+        $count = (clone $query)->count();
+
+        if ($count === 0) {
+            return back()->with('warning', 'No eligible school accounts were found.');
+        }
+
+        if ($action === 'activate') {
+            $query->update(['is_active' => true]);
+            return back()->with('success', "{$count} school account(s) activated.");
+        }
+
+        if ($action === 'deactivate') {
+            $query->update(['is_active' => false]);
+            return back()->with('success', "{$count} school account(s) deactivated.");
+        }
+
+        $deleted = 0;
+        foreach ($query->with(['profile', 'employerProfile'])->get() as $school) {
+            try {
+                UserController::deleteUserAccountRecord($school);
+                $deleted++;
+            } catch (Throwable $e) {
+                Log::warning('Bulk school delete failed', ['school_id' => $school->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return back()->with('success', "{$deleted} school account(s) deleted.");
+    }
 }

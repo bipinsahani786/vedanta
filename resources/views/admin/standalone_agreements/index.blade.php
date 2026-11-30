@@ -233,6 +233,10 @@
             <table class="min-w-full divide-y divide-gray-100 text-sm">
                 <thead class="bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                     <tr>
+                        <th class="px-4 py-3 w-10 text-center">
+                            <input type="checkbox" data-bulk-master="standalone-agreements" onchange="AdminBulk.toggleAll('standalone-agreements', this)"
+                                   class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" title="Select All">
+                        </th>
                         <th class="px-6 py-3 text-left">Recipient &amp; Agreement ID</th>
                         <th class="px-6 py-3 text-left">Sent / Updated Dates</th>
                         <th class="px-6 py-3 text-left">Status</th>
@@ -253,6 +257,10 @@
                             $isHighlighted = (string) request('highlight') === (string) $item->id;
                         @endphp
                         <tr class="{{ $isHighlighted ? 'bg-blue-50/50' : 'hover:bg-gray-50/70' }} transition-colors">
+                            <td class="px-4 py-4 align-top w-10 text-center">
+                                <input type="checkbox" value="{{ $item->id }}" data-bulk-cb="standalone-agreements" onchange="AdminBulk.sync('standalone-agreements', this)"
+                                       class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                            </td>
                             <td class="px-6 py-4 align-top">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <span class="font-mono text-xs font-bold text-[#031b4e] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
@@ -384,7 +392,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center">
+                            <td colspan="6" class="px-6 py-12 text-center">
                                 <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center mx-auto mb-3">
                                     <i class="fas fa-file-signature text-lg"></i>
                                 </div>
@@ -404,6 +412,16 @@
         @endif
     </div>
 </div>
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'standalone-agreements',
+    'actionUrl' => route('admin.standalone-agreements.bulk-action'),
+    'itemLabel' => 'Agreements',
+    'buttons' => [
+        ['action' => 'resend', 'label' => 'Resend Selected', 'icon' => 'fa-redo-alt', 'class' => 'bg-indigo-600 hover:bg-indigo-700 text-white', 'confirm' => 'Resend signing link email to selected unsigned agreement(s)?'],
+        ['action' => 'expire', 'label' => 'Expire Selected', 'icon' => 'fa-ban', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Mark selected unsigned agreement(s) as Expired?'],
+    ],
+])
 
 @push('scripts')
 <script>
