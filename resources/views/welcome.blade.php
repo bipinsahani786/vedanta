@@ -217,16 +217,87 @@
     </section>
 
 <!-- Categories Section -->
-    <section id="job-categories" class="scroll-mt-28 py-16 px-6 lg:px-[5%] relative bg-slate-50">
-        
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 relative z-10">
-            @foreach($categories as $category)
+    <section id="job-categories" class="scroll-mt-28 py-16 lg:py-20 px-6 lg:px-[5%] relative bg-gradient-to-b from-slate-50 via-white to-slate-50 overflow-hidden">
+        <!-- Subtle ambient accents matching brand palette -->
+        <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#129aef]/[0.06] blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-[#ffb800]/[0.08] blur-3xl"></div>
+
+        <!-- Section Header -->
+        <div class="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 reveal">
+            <div>
+                <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#129aef]/10 text-[#031b4e] border border-[#129aef]/20 text-[11px] font-bold uppercase tracking-widest mb-3">
+                    <span class="w-2 h-2 rounded-full bg-[#ffb800]"></span>
+                    Academic &amp; School Departments
+                </span>
+                <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#031b4e] tracking-tight leading-tight">
+                    Explore Jobs by <span class="text-[#129aef]">Category</span>
+                </h2>
+                <p class="text-sm text-slate-500 mt-1.5 max-w-2xl">
+                    Discover verified faculty, leadership, and institutional roles tailored to your qualification and experience.
+                </p>
+            </div>
+            <a href="{{ route('jobs') }}"
+               class="inline-flex items-center gap-2.5 self-start md:self-auto px-5 py-2.5 rounded-full bg-[#031b4e] hover:bg-[#129aef] text-white text-xs sm:text-sm font-bold shadow-sm transition-all duration-300 group shrink-0 no-underline">
+                <span>View All Openings</span>
+                <span class="w-6 h-6 rounded-full bg-[#ffb800] text-[#031b4e] flex items-center justify-center text-[10px] group-hover:translate-x-0.5 transition-transform">
+                    <i class="fas fa-arrow-right"></i>
+                </span>
+            </a>
+        </div>
+
+        @php
+            $resolveCategoryIcon = static function (string $name): string {
+                $n = strtolower(trim($name));
+                return match (true) {
+                    str_contains($n, 'pprt') || str_contains($n, 'pre') => 'fas fa-shapes',
+                    str_contains($n, 'prt') || str_contains($n, 'primary') => 'fas fa-book-reader',
+                    str_contains($n, 'tgt') => 'fas fa-chalkboard-teacher',
+                    str_contains($n, 'pgt') => 'fas fa-graduation-cap',
+                    str_contains($n, 'leader') || str_contains($n, 'principal') || str_contains($n, 'head') => 'fas fa-user-tie',
+                    str_contains($n, 'admin') || str_contains($n, 'office') => 'fas fa-landmark',
+                    str_contains($n, 'it') || str_contains($n, 'tech') || str_contains($n, 'computer') => 'fas fa-laptop-code',
+                    str_contains($n, 'librar') => 'fas fa-book-open',
+                    str_contains($n, 'art') || str_contains($n, 'music') || str_contains($n, 'perform') => 'fas fa-music',
+                    str_contains($n, 'hostel') || str_contains($n, 'warden') => 'fas fa-bed',
+                    str_contains($n, 'sport') || str_contains($n, 'physical') => 'fas fa-medal',
+                    str_contains($n, 'counsel') => 'fas fa-hands-helping',
+                    default => 'fas fa-briefcase',
+                };
+            };
+        @endphp
+
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-5 relative z-10">
+            @foreach($categories as $index => $category)
+            @php
+                $catIcon = $resolveCategoryIcon((string) $category->name);
+                $hasJobs = (int) ($category->jobs_count ?? 0) > 0;
+            @endphp
             <a href="{{ route('category.jobs', $category->id) }}"
-                class="block bg-[#129aef] border-2 border-[#ffb800] rounded-xl p-8 text-center text-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer group reveal shadow-md flex flex-col items-center justify-center no-underline">
-                <i class="fas fa-briefcase text-4xl mb-4 block text-white group-hover:scale-110 transition-transform"></i>
-                <h3 class="text-sm font-semibold mb-4">{{ $category->name }}</h3>
-                <div class="bg-white text-[#129aef] px-5 py-2 rounded-full text-xs font-bold inline-block shadow-sm mt-3">
-                    {{ $category->jobs_count }} Active Jobs
+                class="relative overflow-hidden bg-white border-2 border-[#ffb800] rounded-2xl p-6 text-center transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_22px_45px_-12px_rgba(3,27,78,0.18)] ring-1 ring-[#ffb800]/20 hover:ring-4 hover:ring-[#ffb800]/30 cursor-pointer group reveal reveal-delay-{{ ($index % 4) + 1 }} shadow-[0_8px_24px_-10px_rgba(3,27,78,0.10)] flex flex-col items-center justify-between no-underline">
+
+                <!-- Top Gradient Hairline Bar -->
+                <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#031b4e] via-[#129aef] to-[#ffb800]"></span>
+
+                <!-- Soft Corner Glow on Hover -->
+                <span class="pointer-events-none absolute -right-10 -top-10 w-28 h-28 rounded-full bg-gradient-to-br from-[#129aef]/15 to-[#ffb800]/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></span>
+
+                <!-- Layered Icon Medallion -->
+                <div class="relative z-10 w-14 h-14 rounded-2xl bg-gradient-to-br from-[#129aef] to-[#031b4e] text-white flex items-center justify-center text-2xl mb-4 shadow-[0_10px_22px_-6px_rgba(18,154,239,0.55)] ring-4 ring-[#129aef]/10 group-hover:scale-110 group-hover:-rotate-3 group-hover:ring-[#ffb800]/30 transition-all duration-300">
+                    <i class="{{ $catIcon }}"></i>
+                </div>
+
+                <!-- Category Name -->
+                <h3 class="relative z-10 text-sm sm:text-[15px] font-extrabold text-[#031b4e] group-hover:text-[#129aef] transition-colors leading-snug mb-4">
+                    {{ $category->name }}
+                </h3>
+
+                <!-- Active Jobs Badge -->
+                <div class="relative z-10 mt-auto inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold border transition-all duration-300 shadow-xs {{ $hasJobs ? 'bg-[#129aef]/10 text-[#031b4e] border-[#129aef]/25 group-hover:bg-[#129aef] group-hover:text-white group-hover:border-[#129aef]' : 'bg-slate-100 text-slate-500 border-slate-200 group-hover:bg-[#031b4e] group-hover:text-white group-hover:border-[#031b4e]' }}">
+                    @if($hasJobs)
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 group-hover:bg-[#ffb800] shrink-0"></span>
+                    @endif
+                    <span>{{ $category->jobs_count }} Active Jobs</span>
+                    <i class="fas fa-arrow-right text-[10px] opacity-65 group-hover:translate-x-0.5 group-hover:opacity-100 transition-all"></i>
                 </div>
             </a>
             @endforeach
