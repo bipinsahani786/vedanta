@@ -59,6 +59,12 @@
                     <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">Updated: {{ $report['updated'] ?? 0 }}</span>
                     <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">Skipped: {{ $report['skipped'] ?? 0 }}</span>
                     <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">Failed: {{ $report['failed'] ?? 0 }}</span>
+                    @if(isset($report['emails_sent']))
+                        <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">Emails Sent: {{ $report['emails_sent'] }}</span>
+                    @endif
+                    @if(!empty($report['emails_failed']))
+                        <span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-700">Email Failed: {{ $report['emails_failed'] }}</span>
+                    @endif
                 </div>
             </div>
             @if(!empty($report['issues']))
@@ -296,6 +302,17 @@
                             </span>
                         </label>
                     </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+                    <input type="hidden" name="send_reset_emails" value="0">
+                    <label class="flex items-start gap-2.5 cursor-pointer text-xs text-blue-950">
+                        <input type="checkbox" name="send_reset_emails" value="1" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+                        <span>
+                            <strong class="block">Send Registration &amp; Password Reset Email</strong>
+                            <span class="text-[11px] text-blue-800">Automatically email every newly registered user with confirmation and a direct link to set/reset their password.</span>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">

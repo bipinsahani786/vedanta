@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ImportedUserResetPasswordMail;
 use App\Models\CandidateProfile;
 use App\Models\EmployerProfile;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -209,12 +212,14 @@ class UserController extends Controller
         $request->validate([
             'import_file' => 'required|file|extensions:xlsx,csv,txt|max:10240',
             'duplicate_mode' => 'nullable|in:skip,update',
+            'send_reset_emails' => 'nullable|boolean',
         ], [
             'import_file.required' => 'Please select an Excel (.xlsx) or CSV (.csv) file to import.',
             'import_file.extensions' => 'Only .xlsx and .csv files are supported.',
         ]);
 
         $duplicateMode = $request->input('duplicate_mode', 'skip');
+        $sendResetEmails = $request->has('send_reset_emails') ? $request->boolean('send_reset_emails') : true;
         $file = $request->file('import_file');
         $extension = $file->getClientOriginalExtension() ?: 'csv';
 
@@ -238,6 +243,7 @@ class UserController extends Controller
         $skipped = 0;
         $failed = 0;
         $issues = [];
+        $usersToNotify = [];
 
         $recordIssue = static function (string $msg) use (&$issues): void {
             if (count($issues) < 30) {
@@ -360,6 +366,9 @@ class UserController extends Controller
                     });
 
                     $updated++;
+                    if ($sendResetEmails && $rawPassword !== '') {
+                        $usersToNotify[$existing->id] = $existing->fresh();
+                    }
                     continue;
                 }
 
@@ -369,7 +378,7 @@ class UserController extends Controller
                     continue;
                 }
 
-                DB::transaction(function () use ($name, $email, $phone, $role, $isActive, $rawPassword, $vpaOrSchool, $contactPerson, $address): void {
+                $createdUser = DB::transaction(function () use ($name, $email, $phone, $role, $isActive, $rawPassword, $vpaOrSchool, $contactPerson, $address): User {
                     $initialPassword = $rawPassword !== '' ? $rawPassword : ('Vpa@' . random_int(1000, 9999) . Str::lower(Str::random(4)));
 
                     $user = new User([
@@ -403,9 +412,14 @@ class UserController extends Controller
                             'address' => $address !== '' ? $address : null,
                         ]);
                     }
+
+                    return $user;
                 });
 
                 $created++;
+                if ($sendResetEmails) {
+                    $usersToNotify[$createdUser->id] = $createdUser;
+                }
             } catch (Throwable $e) {
                 $failed++;
                 Log::warning('Admin user import row failed', [
@@ -417,7 +431,50 @@ class UserController extends Controller
             }
         }
 
+        $emailsSent = 0;
+        $emailsFailed = 0;
+
+        if ($sendResetEmails && !empty($usersToNotify)) {
+            @set_time_limit(300);
+            @ignore_user_abort(true);
+
+            $expiresInMinutes = (int) config(
+                'auth.passwords.' . config('auth.defaults.passwords', 'users') . '.expire',
+                60
+            );
+
+            foreach ($usersToNotify as $notifiedUser) {
+                if (!$notifiedUser || empty($notifiedUser->email)) {
+                    continue;
+                }
+
+                try {
+                    $token = Password::broker()->createToken($notifiedUser);
+                    $resetUrl = route('password.reset', [
+                        'token' => $token,
+                        'email' => $notifiedUser->email,
+                    ]);
+
+                    Mail::to($notifiedUser->email)->send(
+                        new ImportedUserResetPasswordMail($notifiedUser, $resetUrl, $expiresInMinutes)
+                    );
+                    $emailsSent++;
+                } catch (Throwable $mailException) {
+                    $emailsFailed++;
+                    Log::warning('Admin user import reset email failed', [
+                        'user_id' => $notifiedUser->id,
+                        'email' => $notifiedUser->email,
+                        'error' => $mailException->getMessage(),
+                    ]);
+                    $recordIssue("Email ({$notifiedUser->email}): Account saved, but welcome/reset email failed ({$mailException->getMessage()}).");
+                }
+            }
+        }
+
         $summary = "Import complete: {$created} created, {$updated} updated, {$skipped} skipped, {$failed} failed.";
+        if ($sendResetEmails && ($emailsSent > 0 || $emailsFailed > 0)) {
+            $summary .= " Welcome & password reset emails sent: {$emailsSent}" . ($emailsFailed > 0 ? ", failed: {$emailsFailed}" : '') . '.';
+        }
         $flashType = ($created > 0 || $updated > 0) ? 'success' : ($failed > 0 ? 'error' : 'warning');
 
         return redirect()
@@ -428,6 +485,8 @@ class UserController extends Controller
                 'updated' => $updated,
                 'skipped' => $skipped,
                 'failed' => $failed,
+                'emails_sent' => $emailsSent,
+                'emails_failed' => $emailsFailed,
                 'issues' => $issues,
             ]);
     }
