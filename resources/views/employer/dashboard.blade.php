@@ -342,10 +342,17 @@
                         <i class="fas fa-file-signature text-accent-yellow"></i>
                         <span>Institution Agreement</span>
                     </h3>
-                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ $agrMeta['classes'] }}">
-                        <i class="fas {{ $agrMeta['icon'] }} text-[10px]"></i>
-                        <span>{{ $agrMeta['label'] }}</span>
-                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ $agrMeta['classes'] }}">
+                            <i class="fas {{ $agrMeta['icon'] }} text-[10px]"></i>
+                            <span>{{ $agrMeta['label'] }}</span>
+                        </span>
+                        <button type="button" onclick="openEmployerAgreementModal()"
+                                class="w-7 h-7 rounded-lg bg-secondary-bg hover:bg-card-border/60 border border-card-border text-text-dark/70 hover:text-accent-yellow flex items-center justify-center transition-colors cursor-pointer"
+                                title="Open Institution Agreement Pop-out">
+                            <i class="fas fa-expand-alt text-[11px]"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="p-5 space-y-4">
@@ -435,5 +442,182 @@
     </div>
 </div>
 
+{{-- First-Login / Pending Action Pop-out Modal: Institution Agreement --}}
+<div id="employerAgreementModal"
+     class="fixed inset-0 z-[1050] hidden p-4 bg-[#020817]/80 backdrop-blur-sm overflow-y-auto"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="empAgreementModalTitle">
+    <div class="min-h-full flex items-center justify-center">
+        <div class="fixed inset-0" onclick="closeEmployerAgreementModal()"></div>
+
+        <div class="relative z-10 w-full max-w-md bg-card-bg rounded-2xl border border-card-border shadow-[0_25px_70px_rgba(0,0,0,0.85)] overflow-hidden">
+            {{-- Header --}}
+            <div class="px-6 py-4 border-b border-card-border flex items-center justify-between gap-2 bg-secondary-bg/30">
+                <h3 id="empAgreementModalTitle" class="font-bold text-text-main flex items-center gap-2 text-base">
+                    <i class="fas fa-file-signature text-accent-yellow"></i>
+                    <span>Institution Agreement</span>
+                </h3>
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ $agrMeta['classes'] }}">
+                        <i class="fas {{ $agrMeta['icon'] }} text-[10px]"></i>
+                        <span>{{ $agrMeta['label'] }}</span>
+                    </span>
+                    <button type="button"
+                            onclick="closeEmployerAgreementModal()"
+                            class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-text-dark hover:text-white flex items-center justify-center text-base font-bold transition-colors cursor-pointer"
+                            aria-label="Close popup">&times;</button>
+                </div>
+            </div>
+
+            {{-- Body matching exact dashboard card design --}}
+            <div class="p-6 space-y-4">
+                <p class="text-xs sm:text-sm text-text-dark/70 leading-relaxed">
+                    Download your prefilled Institution Recruitment Agreement, sign/stamp it, and upload the completed copy for Admin verification.
+                </p>
+
+                @if($errors->has('agreement_file'))
+                    <div class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 font-medium">
+                        <i class="fas fa-exclamation-circle mr-1"></i> {{ $errors->first('agreement_file') }}
+                    </div>
+                @endif
+
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('employer.agreement.template') }}"
+                       class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-accent-yellow text-[#031b4e] hover:brightness-110 text-xs sm:text-sm font-extrabold transition-all shadow-sm">
+                        <i class="fas fa-download"></i>
+                        <span>Download Agreement PDF</span>
+                    </a>
+
+                    @if($hasUploadedAgr)
+                        <a href="{{ route('employer.agreement.uploaded') }}" target="_blank"
+                           class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-bg hover:bg-card-border/50 text-text-main border border-card-border text-xs font-bold transition-all">
+                            <i class="fas fa-eye text-accent-blue"></i>
+                            <span>View Uploaded Agreement</span>
+                        </a>
+                    @endif
+                </div>
+
+                @if($agrStatus === 'rejected' && !empty($ep?->agreement_rejection_reason))
+                    <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+                        <p class="font-bold text-rose-400 mb-0.5"><i class="fas fa-exclamation-triangle mr-1"></i> Rejection Reason:</p>
+                        <p>{{ $ep->agreement_rejection_reason }}</p>
+                    </div>
+                @endif
+
+                @if($ep?->agreement_uploaded_at)
+                    <p class="text-[11px] text-text-dark/50">
+                        Last uploaded: <strong class="text-text-main">{{ $ep->agreement_uploaded_at->copy()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</strong>
+                    </p>
+                @endif
+
+                @if($agrStatus !== 'approved')
+                    <form action="{{ route('employer.agreement.upload') }}" method="POST" enctype="multipart/form-data" class="pt-3 border-t border-card-border/60 space-y-3">
+                        @csrf
+                        <div>
+                            <label for="modal_employer_agreement_file" class="block text-[11px] font-bold uppercase tracking-wider text-text-dark/70 mb-1.5">
+                                {{ $hasUploadedAgr ? 'Re-upload Signed Agreement' : 'Upload Signed Agreement' }}
+                            </label>
+                            <input type="file" id="modal_employer_agreement_file" name="agreement_file" accept=".pdf,.jpg,.jpeg,.png" required
+                                   class="w-full text-xs text-text-main bg-secondary-bg border border-card-border rounded-xl p-2 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-accent-blue file:text-white cursor-pointer">
+                            <span class="text-[10px] text-text-dark/50 mt-1 block">Accepted: PDF, JPG, PNG (Max 10MB)</span>
+                        </div>
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-accent-blue hover:bg-accent-blue-hover text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fas fa-upload"></i>
+                            <span>{{ $hasUploadedAgr ? 'Replace & Submit for Approval' : 'Upload Signed Agreement' }}</span>
+                        </button>
+                    </form>
+                @else
+                    <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
+                        <i class="fas fa-shield-alt text-emerald-400"></i>
+                        <span>Verified &amp; Approved{{ $ep?->agreement_reviewed_at ? ' on ' . $ep->agreement_reviewed_at->copy()->timezone('Asia/Kolkata')->format('d M Y') : '' }}.</span>
+                    </div>
+                @endif
+
+                <div class="pt-1 text-center">
+                    <button type="button" onclick="closeEmployerAgreementModal()" class="text-[11px] font-semibold text-text-dark/60 hover:text-text-main transition-colors cursor-pointer">
+                        I'll do this later
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @include('partials.platform-walkthrough', ['portal' => 'employer'])
+
+@php
+    $empAgrHasUploadError = $errors->has('agreement_file');
+    $empJustLoggedIn = (bool) session('employer_just_logged_in', false);
+    $empNeedsAgrAction = in_array($agrStatus, ['not_uploaded', 'rejected'], true);
+@endphp
+
+@push('scripts')
+<script>
+    const empAgreementDismissKey = 'vpa_emp_agr_popup_dismissed_{{ (int) auth()->id() }}';
+
+    function openEmployerAgreementModal() {
+        const modal = document.getElementById('employerAgreementModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+        }
+    }
+
+    function closeEmployerAgreementModal() {
+        const modal = document.getElementById('employerAgreementModal');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+        try {
+            sessionStorage.setItem(empAgreementDismissKey, '1');
+        } catch (e) {}
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            const modal = document.getElementById('employerAgreementModal');
+            if (modal && !modal.classList.contains('hidden')) {
+                closeEmployerAgreementModal();
+            }
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const hasUploadError = {{ $empAgrHasUploadError ? 'true' : 'false' }};
+        const justLoggedIn = {{ $empJustLoggedIn ? 'true' : 'false' }};
+        const needsAgreementAction = {{ $empNeedsAgrAction ? 'true' : 'false' }};
+
+        if (justLoggedIn) {
+            try {
+                sessionStorage.removeItem(empAgreementDismissKey);
+            } catch (e) {}
+        }
+
+        if (hasUploadError) {
+            openEmployerAgreementModal();
+            return;
+        }
+
+        let isDismissedThisSession = false;
+        try {
+            isDismissedThisSession = sessionStorage.getItem(empAgreementDismissKey) === '1';
+        } catch (e) {}
+
+        if (needsAgreementAction && (justLoggedIn || !isDismissedThisSession)) {
+            setTimeout(function () {
+                const wtDialog = document.querySelector('#platform-walkthrough-root [role="dialog"]');
+                const isTourOpen = wtDialog && window.getComputedStyle(wtDialog).display !== 'none';
+
+                if (isTourOpen) {
+                    window.addEventListener('platform-walkthrough-closed', function () {
+                        setTimeout(openEmployerAgreementModal, 200);
+                    }, { once: true });
+                } else {
+                    openEmployerAgreementModal();
+                }
+            }, 500);
+        }
+    });
+</script>
+@endpush
 @endsection

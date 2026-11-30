@@ -150,6 +150,7 @@ Route::get('/email/verify', function () {
 Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
     $request->fulfill();
     if (auth()->user()->role === 'employer') {
+        session()->flash('employer_just_logged_in', true);
         return redirect('/employer/dashboard');
     }
 

@@ -270,6 +270,10 @@
             } catch (e) {}
 
             try {
+                window.dispatchEvent(new CustomEvent('platform-walkthrough-closed'));
+            } catch (e) {}
+
+            try {
                 const url = new URL(window.location.href);
                 if (url.searchParams.has('tour')) {
                     url.searchParams.delete('tour');

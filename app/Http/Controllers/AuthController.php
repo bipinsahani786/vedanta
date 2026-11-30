@@ -159,6 +159,7 @@ class AuthController extends Controller
         }
 
         if ($user->role === 'employer') {
+            session()->flash('employer_just_logged_in', true);
             return redirect()->intended('/employer/dashboard');
         }
 
