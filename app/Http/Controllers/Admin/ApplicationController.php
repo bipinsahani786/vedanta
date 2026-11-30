@@ -28,6 +28,7 @@ class ApplicationController extends Controller
         $stats = [
             'total' => (clone $baseQuery)->count(),
             'applied' => (clone $baseQuery)->where('status', 'applied')->count(),
+            'interviewed' => (clone $baseQuery)->where('status', 'interviewed')->count(),
             'shortlisted' => (clone $baseQuery)->where('status', 'shortlisted')->count(),
             'hold' => (clone $baseQuery)->where('status', 'hold')->count(),
             'hired' => (clone $baseQuery)->where('status', 'hired')->count(),
@@ -46,7 +47,7 @@ class ApplicationController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'status' => 'required|in:applied,shortlisted,hired,rejected,hold',
+            'status' => 'required|in:applied,interviewed,shortlisted,hired,rejected,hold',
             'remarks' => 'nullable|string',
             'interview_date' => 'nullable|date',
             'interview_link' => 'nullable|string|max:255',
@@ -69,7 +70,7 @@ class ApplicationController extends Controller
     public function bulkAction(Request $request)
     {
         $validated = $request->validate([
-            'action' => 'required|in:applied,shortlisted,hold,hired,rejected,delete',
+            'action' => 'required|in:applied,interviewed,shortlisted,hold,hired,rejected,delete',
             'ids' => 'required|array|min:1',
             'ids.*' => 'integer',
         ]);
@@ -95,7 +96,17 @@ class ApplicationController extends Controller
             $this->applyApplicationStatusUpdate($application, $action);
         }
 
-        return back()->with('success', "{$count} application(s) updated to " . ucfirst($action) . ' successfully.');
+        $statusLabels = [
+            'applied' => 'New (Applied)',
+            'interviewed' => 'Shortlisted (Scheduled Interview)',
+            'shortlisted' => 'Forwarded to School',
+            'hold' => 'On Hold',
+            'hired' => 'Selected (Hired)',
+            'rejected' => 'Rejected',
+        ];
+        $label = $statusLabels[$action] ?? ucfirst($action);
+
+        return back()->with('success', "{$count} application(s) updated to {$label} successfully.");
     }
 
     private function applyApplicationStatusUpdate(
@@ -143,7 +154,7 @@ class ApplicationController extends Controller
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Application shortlist mail failed: ' . $e->getMessage());
             }
-        } elseif ($status !== $oldStatus) {
+        } elseif ($status !== $oldStatus && ! ($status === 'interviewed' && ($isNewSchedule || $isRescheduled))) {
             try {
                 if ($application->candidate?->email) {
                     Mail::to($application->candidate->email)->send(new \App\Mail\ApplicationStatusMail($application));
@@ -154,7 +165,15 @@ class ApplicationController extends Controller
         }
 
         if ($status !== $oldStatus && $application->jobPost) {
-            $statusText = $status === 'hold' ? 'placed on hold' : 'now ' . $status;
+            $statusTextMap = [
+                'applied' => 'marked as applied',
+                'interviewed' => 'shortlisted (scheduled interview)',
+                'shortlisted' => 'forwarded to school',
+                'hold' => 'placed on hold',
+                'hired' => 'marked as hired',
+                'rejected' => 'marked as rejected',
+            ];
+            $statusText = $statusTextMap[$status] ?? ('now ' . $status);
             \Illuminate\Support\Facades\DB::table('notifications')->insert([
                 'id' => \Illuminate\Support\Str::uuid(),
                 'type' => 'App\Notifications\ApplicationStatusUpdated',
@@ -193,7 +212,7 @@ class ApplicationController extends Controller
         if ($application->candidate) {
             if ($status === 'hired') {
                 \App\Services\ReferralService::advanceStage($application->candidate, 'selected');
-            } elseif ($application->interview_date || $status === 'shortlisted') {
+            } elseif ($application->interview_date || in_array($status, ['interviewed', 'shortlisted'], true)) {
                 \App\Services\ReferralService::advanceStage($application->candidate, 'interview_scheduled');
             }
         }

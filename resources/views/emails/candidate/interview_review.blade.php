@@ -36,7 +36,8 @@
                 
                 <span class="label">Status:</span>
                 <div class="value">
-                    @if($application->status === 'shortlisted') Forwarded
+                    @if($application->status === 'interviewed') Shortlisted (Scheduled Interview)
+                    @elseif($application->status === 'shortlisted') Forwarded to School
                     @elseif($application->status === 'hired') Selected
                     @elseif($application->status === 'rejected') Rejected
                     @else Under Review

@@ -384,6 +384,8 @@
                             <td class="px-6 py-4">
                                 @if($app->status === 'applied')
                                     <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-semibold border border-blue-100">Applied</span>
+                                @elseif($app->status === 'interviewed')
+                                    <span class="bg-indigo-50 text-indigo-600 px-3 py-1 rounded-full text-xs font-semibold border border-indigo-100">Shortlisted (Interview)</span>
                                 @elseif($app->status === 'shortlisted')
                                     <span class="bg-purple-50 text-purple-600 px-3 py-1 rounded-full text-xs font-semibold border border-purple-100">Forwarded</span>
                                 @elseif($app->status === 'hold')

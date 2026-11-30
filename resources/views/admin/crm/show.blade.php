@@ -1017,15 +1017,16 @@
                             <div>
                                 <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Status</label>
                                 <select name="status" class="text-xs font-bold px-2 py-1.5 rounded-lg border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 cursor-pointer w-full">
-                                    <option value="applied" {{ $app->status === 'applied' ? 'selected' : '' }}>Applied</option>
-                                    <option value="shortlisted" {{ $app->status === 'shortlisted' ? 'selected' : '' }}>Shortlisted (Schedule Interview)</option>
-                                    <option value="hold" {{ $app->status === 'hold' ? 'selected' : '' }}>Hold</option>
-                                    <option value="hired" {{ $app->status === 'hired' ? 'selected' : '' }}>Hired</option>
+                                    <option value="applied" {{ $app->status === 'applied' ? 'selected' : '' }}>New (Applied)</option>
+                                    <option value="interviewed" {{ $app->status === 'interviewed' ? 'selected' : '' }}>Shortlisted (Scheduled Interview)</option>
+                                    <option value="shortlisted" {{ $app->status === 'shortlisted' ? 'selected' : '' }}>Forwarded to School</option>
+                                    <option value="hold" {{ $app->status === 'hold' ? 'selected' : '' }}>On Hold</option>
+                                    <option value="hired" {{ $app->status === 'hired' ? 'selected' : '' }}>Selected (Hired)</option>
                                     <option value="rejected" {{ $app->status === 'rejected' ? 'selected' : '' }}>Rejected</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Interview Date (If Shortlisted)</label>
+                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Interview Date &amp; Time</label>
                                 <input type="datetime-local" name="interview_date" value="{{ $app->interview_date }}" class="w-full text-xs rounded-lg border-gray-300 shadow-sm px-2 py-1.5 focus:ring-blue-500 focus:border-blue-500">
                             </div>
                             <div>

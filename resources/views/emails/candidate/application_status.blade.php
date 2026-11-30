@@ -9,9 +9,23 @@ Dear {{ $application->candidate->name }},
 
 There is an update regarding your application for the **{{ $application->jobPost->title }}** position at **{{ $application->jobPost->school_name }}**.
 
-Your application status is now: **{{ $application->status === 'hold' ? 'On Hold' : ucfirst($application->status) }}**
+@php
+    $statusDisplayLabel = match ($application->status) {
+        'applied' => 'New (Applied)',
+        'interviewed' => 'Shortlisted (Scheduled Interview)',
+        'shortlisted' => 'Forwarded to School',
+        'hold' => 'On Hold',
+        'hired' => 'Selected (Hired)',
+        'rejected' => 'Rejected',
+        default => ucfirst($application->status),
+    };
+@endphp
 
-@if($application->status === 'shortlisted')
+Your application status is now: **{{ $statusDisplayLabel }}**
+
+@if($application->status === 'interviewed')
+Congratulations! You have been shortlisted for a scheduled interview. Please check the interview details below (or in your dashboard) and be prepared on time.
+@elseif($application->status === 'shortlisted')
 Congratulations! Your profile has been shortlisted and forwarded to the school. We will let you know if the school schedules an interview.
 @elseif($application->status === 'hired')
 Congratulations! You have been selected for this position. Please check your dashboard for further instructions and service charge details.

@@ -27,7 +27,12 @@ class DashboardController extends Controller
             'rejected_jobs' => $jobSummary['rejected'],
             'total_candidates' => JobApplication::whereHas('jobPost', function ($q) use ($userId) {
                 $q->where('user_id', $userId);
-            })->whereIn('status', ['shortlisted', 'hired'])->count(),
+            })->where(function ($q) {
+                $q->whereIn('status', ['shortlisted', 'hired'])
+                  ->orWhere(function ($sub) {
+                      $sub->where('status', 'interviewed')->where('is_forwarded', true);
+                  });
+            })->count(),
         ];
 
         $recentJobs = JobPost::where('user_id', $userId)->latest()->take(5)->get();

@@ -20,7 +20,12 @@ class ApplicantController extends Controller
         ->whereHas('jobPost', function ($q) {
             $q->where('user_id', auth()->id());
         })
-        ->whereIn('status', ['shortlisted', 'hired', 'rejected', 'hold']);
+        ->where(function ($q) {
+            $q->whereIn('status', ['shortlisted', 'hired', 'rejected', 'hold'])
+              ->orWhere(function ($sub) {
+                  $sub->where('status', 'interviewed')->where('is_forwarded', true);
+              });
+        });
 
         if ($jobId = $request->input('job_post_id')) {
             $query->where('job_post_id', $jobId);

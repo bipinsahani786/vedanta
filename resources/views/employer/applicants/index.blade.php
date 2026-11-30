@@ -71,7 +71,11 @@
                         <div class="text-xs text-text-dark/50">{{ $app->candidate->profile->highestQualification->name ?? 'N/A' }}</div>
                     </td>
                     <td class="py-4 px-6">
-                        @if($app->status === 'shortlisted')
+                        @if($app->status === 'interviewed')
+                            <span class="bg-indigo-500/10 text-indigo-400 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1 w-max">
+                                <i class="fas fa-calendar-check"></i> Interview Scheduled
+                            </span>
+                        @elseif($app->status === 'shortlisted')
                             <span class="bg-accent-yellow/10 text-accent-yellow px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1 w-max">
                                 <i class="fas fa-hourglass-half"></i> Pending Interview
                             </span>

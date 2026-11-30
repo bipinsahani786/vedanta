@@ -31,6 +31,8 @@ class ApplicationStatusMail extends Mailable implements ShouldQueue
         
         if ($this->application->status === 'hired') {
             $subject = 'Congratulations! You are Hired: ' . $this->application->jobPost->title;
+        } elseif ($this->application->status === 'interviewed') {
+            $subject = 'Shortlisted (Scheduled Interview): ' . $this->application->jobPost->title;
         } elseif ($this->application->status === 'rejected') {
             $subject = 'Application Status Update: ' . $this->application->jobPost->title;
         } elseif ($this->application->status === 'hold') {

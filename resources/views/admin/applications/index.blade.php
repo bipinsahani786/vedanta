@@ -6,7 +6,7 @@
 @section('content')
 
 {{-- Analytics Cards --}}
-<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 mb-6">
+<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">
     <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === null ? 'border-blue-500 shadow-md ring-1 ring-blue-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-blue-500 transition-all">
         <div class="absolute inset-0 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Total Apps</p>
@@ -16,6 +16,11 @@
         <div class="absolute inset-0 bg-gray-500/5 group-hover:bg-gray-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">New (Applied)</p>
         <h4 class="text-2xl font-extrabold text-gray-500 relative z-10">{{ $stats['applied'] }}</h4>
+    </a>
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'interviewed', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'interviewed' ? 'border-indigo-500 shadow-md ring-1 ring-indigo-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-indigo-500 transition-all">
+        <div class="absolute inset-0 bg-indigo-500/5 group-hover:bg-indigo-500/10 transition-colors"></div>
+        <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10 text-center">Interview</p>
+        <h4 class="text-2xl font-extrabold text-indigo-500 relative z-10">{{ $stats['interviewed'] }}</h4>
     </a>
     <a href="{{ request()->fullUrlWithQuery(['status' => 'shortlisted', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'shortlisted' ? 'border-purple-500 shadow-md ring-1 ring-purple-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-purple-500 transition-all">
         <div class="absolute inset-0 bg-purple-500/5 group-hover:bg-purple-500/10 transition-colors"></div>
@@ -50,6 +55,7 @@
             <select name="status" class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2.5 text-sm text-text-main focus:border-accent-blue focus:outline-none">
                 <option value="">All Statuses</option>
                 <option value="applied" {{ request('status') == 'applied' ? 'selected' : '' }}>New (Applied)</option>
+                <option value="interviewed" {{ request('status') == 'interviewed' ? 'selected' : '' }}>Shortlisted (Scheduled Interview)</option>
                 <option value="shortlisted" {{ request('status') == 'shortlisted' ? 'selected' : '' }}>Forwarded</option>
                 <option value="hold" {{ request('status') == 'hold' ? 'selected' : '' }}>On Hold</option>
                 <option value="hired" {{ request('status') == 'hired' ? 'selected' : '' }}>Selected (Hired)</option>
@@ -109,6 +115,8 @@
                 <td>
                     @if($app->status === 'applied')
                         <span class="bg-text-dark/10 text-text-dark px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider">New</span>
+                    @elseif($app->status === 'interviewed')
+                        <span class="bg-indigo-500/10 text-indigo-500 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider">Shortlisted (Interview)</span>
                     @elseif($app->status === 'shortlisted')
                         <span class="bg-accent-blue/10 text-accent-blue px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider">Forwarded</span>
                     @elseif($app->status === 'hold')
@@ -169,6 +177,7 @@
     'itemLabel' => 'Applications',
     'statusOptions' => [
         'applied' => 'New (Applied)',
+        'interviewed' => 'Shortlisted (Scheduled Interview)',
         'shortlisted' => 'Forwarded to School',
         'hold' => 'On Hold',
         'hired' => 'Selected (Hired)',
@@ -196,12 +205,13 @@
                         <label class="block text-sm font-semibold text-text-main mb-2">Status</label>
                         <select name="status" id="modal_status" onchange="toggleScheduleFields()" class="w-full bg-secondary-bg border border-card-border rounded-xl px-4 py-3 text-sm text-text-main focus:border-accent-blue focus:outline-none">
                             <option value="applied">New (Applied)</option>
+                            <option value="interviewed">Shortlisted (Scheduled Interview)</option>
                             <option value="shortlisted">Forwarded to School</option>
                             <option value="hold">On Hold</option>
                             <option value="hired">Selected (Hired)</option>
                             <option value="rejected">Rejected</option>
                         </select>
-                        <p class="text-xs text-text-dark/50 mt-2"><i class="fas fa-info-circle text-accent-blue"></i> Note: Marking as "Forwarded to School" will automatically email the candidate.</p>
+                        <p class="text-xs text-text-dark/50 mt-2"><i class="fas fa-info-circle text-accent-blue"></i> Note: Marking as "Shortlisted (Scheduled Interview)" or "Forwarded to School" opens interview scheduling and notifies the candidate.</p>
                     </div>
 
                     <div id="scheduleFields" class="hidden space-y-4 p-4 border border-accent-blue/30 bg-accent-blue/5 rounded-xl">
@@ -246,7 +256,7 @@
     function toggleScheduleFields() {
         const status = document.getElementById('modal_status').value;
         const scheduleFields = document.getElementById('scheduleFields');
-        if (status === 'shortlisted') {
+        if (status === 'interviewed' || status === 'shortlisted') {
             scheduleFields.classList.remove('hidden');
         } else {
             scheduleFields.classList.add('hidden');

@@ -102,6 +102,10 @@
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                                             <i class="fas fa-pause-circle mr-1 text-[9px]"></i> On Hold
                                         </span>
+                                    @elseif($app->status === 'interviewed')
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                            <i class="fas fa-calendar-check mr-1 text-[9px]"></i> Shortlisted (Interview)
+                                        </span>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-accent-yellow/10 text-accent-yellow border border-accent-yellow/20">
                                             <i class="fas fa-spinner fa-spin mr-1 text-[9px]"></i> In Progress
@@ -125,7 +129,7 @@
                                             <div
                                                 class="absolute top-4 left-[10%] w-[80%] h-1 bg-card-border z-0 hidden md:block">
                                                 <div class="h-full bg-accent-blue transition-all duration-500"
-                                                    style="width: {{ in_array($app->status, ['shortlisted', 'hold', 'hired', 'rejected']) ? (in_array($app->status, ['hired', 'rejected', 'hold']) ? '100%' : '50%') : '0%' }}">
+                                                    style="width: {{ in_array($app->status, ['interviewed', 'shortlisted', 'hold', 'hired', 'rejected']) ? (in_array($app->status, ['hired', 'rejected', 'hold']) ? '100%' : '50%') : '0%' }}">
                                                 </div>
                                             </div>
 
@@ -141,19 +145,22 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Step 2: Forwarded -->
+                                            <!-- Step 2: Shortlisted / Forwarded -->
                                             <div class="relative z-10 flex flex-col items-center flex-1">
                                                 <div
-                                                    class="w-8 h-8 rounded-full flex items-center justify-center border-2 border-card-bg z-10 transition-colors duration-300 {{ in_array($app->status, ['shortlisted', 'hold', 'hired', 'rejected']) ? 'bg-accent-yellow text-[#031b4e] shadow-[0_0_15px_rgba(255,184,0,0.4)]' : 'bg-card-border text-text-dark/40' }}">
+                                                    class="w-8 h-8 rounded-full flex items-center justify-center border-2 border-card-bg z-10 transition-colors duration-300 {{ in_array($app->status, ['interviewed', 'shortlisted', 'hold', 'hired', 'rejected']) ? 'bg-accent-yellow text-[#031b4e] shadow-[0_0_15px_rgba(255,184,0,0.4)]' : 'bg-card-border text-text-dark/40' }}">
                                                     <i
-                                                        class="fas {{ in_array($app->status, ['shortlisted', 'hold', 'hired', 'rejected']) ? 'fa-check' : 'fa-hourglass-half' }} text-xs"></i>
+                                                        class="fas {{ in_array($app->status, ['interviewed', 'shortlisted', 'hold', 'hired', 'rejected']) ? 'fa-check' : 'fa-hourglass-half' }} text-xs"></i>
                                                 </div>
                                                 <div
-                                                    class="mt-3 text-sm font-bold {{ in_array($app->status, ['shortlisted', 'hold', 'hired', 'rejected']) ? 'text-text-main' : 'text-text-dark/50' }}">
-                                                    Forwarded to School</div>
+                                                    class="mt-3 text-sm font-bold {{ in_array($app->status, ['interviewed', 'shortlisted', 'hold', 'hired', 'rejected']) ? 'text-text-main' : 'text-text-dark/50' }}">
+                                                    {{ ($app->status === 'interviewed' && !$app->is_forwarded) ? 'Shortlisted (Interview)' : 'Forwarded to School' }}</div>
                                                 @if($app->is_forwarded)
                                                     <div class="text-[10px] text-text-dark/50"><i
                                                             class="fas fa-share text-[8px]"></i> Profile sent to employer</div>
+                                                @elseif($app->status === 'interviewed')
+                                                    <div class="text-[10px] text-indigo-400 font-semibold"><i
+                                                            class="fas fa-calendar-check text-[8px]"></i> Interview scheduled</div>
                                                 @else
                                                     <div class="text-[10px] text-text-dark/40">Pending admin review</div>
                                                 @endif
@@ -217,6 +224,13 @@
                                                         </p>
                                                     @endif
                                                 </div>
+                                            </div>
+                                        @elseif($app->status === 'interviewed' && !$app->interview_date && !$app->remarks)
+                                            <div class="mt-6 p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-xl">
+                                                <p class="text-sm text-text-main flex items-center gap-2">
+                                                    <i class="fas fa-calendar-check text-indigo-400"></i>
+                                                    You have been shortlisted for a scheduled interview. Interview details will be updated here shortly.
+                                                </p>
                                             </div>
                                         @elseif($app->status === 'shortlisted' && !$app->remarks)
                                             <div class="mt-6 p-4 bg-accent-yellow/5 border border-accent-yellow/20 rounded-xl">
