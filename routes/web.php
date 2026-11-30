@@ -607,9 +607,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/applications/{id}/status', [App\Http\Controllers\Admin\ApplicationController::class, 'updateStatus'])->name('applications.status.update');
 
     // Email Templates
-    Route::resource('email-templates', EmailTemplateController::class);
     Route::post('email-templates/bulk-action', [EmailTemplateController::class, 'bulkAction'])->name('email-templates.bulk-action');
+    Route::post('email-templates/upload-image', [EmailTemplateController::class, 'uploadImage'])->name('email-templates.upload-image');
+    Route::post('email-templates/preview', [EmailTemplateController::class, 'preview'])->name('email-templates.preview');
+    Route::post('email-templates/send-test', [EmailTemplateController::class, 'sendTest'])->name('email-templates.send-test');
     Route::get('email-templates/api/{id}', [EmailTemplateController::class, 'getTemplate'])->name('email-templates.api');
+    Route::resource('email-templates', EmailTemplateController::class);
 
     // Bulk Email
     Route::get('/bulk-email', [BulkEmailController::class, 'index'])->name('bulk-email.index');

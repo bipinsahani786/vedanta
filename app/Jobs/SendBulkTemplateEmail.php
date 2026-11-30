@@ -58,9 +58,12 @@ class SendBulkTemplateEmail implements ShouldQueue
                     $replacements['{payment_amount}'] = $user->profile?->payment_amount ?? '';
                     $replacements['[payment_amount]'] = $user->profile?->payment_amount ?? '';
                 } elseif ($user->role === 'employer') {
-                    $replacements['{company_name}'] = $user->employerProfile?->company_name ?? '';
-                    $replacements['[company_name]'] = $user->employerProfile?->company_name ?? '';
-                    
+                    $schoolOrCompany = $user->employerProfile?->school_name ?: ($user->employerProfile?->company_name ?? $user->name);
+                    $replacements['{company_name}'] = $schoolOrCompany;
+                    $replacements['[company_name]'] = $schoolOrCompany;
+                    $replacements['{school_name}'] = $schoolOrCompany;
+                    $replacements['[school_name]'] = $schoolOrCompany;
+
                     $replacements['{job_title}'] = '';
                     $replacements['[job_title]'] = '';
                 }

@@ -39,7 +39,15 @@
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-2">Body (You can modify this for this specific send)</label>
-                            <textarea id="preview_body" name="body" class="w-full rounded-xl border-gray-300 shadow-sm text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white min-h-[200px]"></textarea>
+                            @include('admin.email_templates.partials.studio', [
+                                'studioId' => 'bulkEmailStudio',
+                                'inputName' => 'body',
+                                'inputId' => 'preview_body',
+                                'subjectInputId' => 'preview_subject',
+                                'initialValue' => old('body', ''),
+                                'minHeight' => 300,
+                                'showStarterLayouts' => false,
+                            ])
                         </div>
                     </div>
                 </div>
@@ -110,36 +118,12 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
-<style>
-    .ck-editor__editable_inline {
-        min-height: 200px;
-        border-radius: 0 0 0.75rem 0.75rem !important;
-    }
-    .ck-toolbar {
-        border-radius: 0.75rem 0.75rem 0 0 !important;
-        background: #f8fafc !important;
-    }
-</style>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const templateSelect = document.getElementById('template_id');
         const previewContainer = document.getElementById('template-preview');
         const previewSubject = document.getElementById('preview_subject');
-        
-        let editorInstance;
 
-        ClassicEditor
-            .create(document.querySelector('#preview_body'), {
-                toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo']
-            })
-            .then(editor => {
-                editorInstance = editor;
-            })
-            .catch(error => {
-                console.error('CKEditor init error:', error);
-            });
-        
         // Template Selection
         templateSelect.addEventListener('change', function() {
             const templateId = this.value;
@@ -152,8 +136,8 @@
                 .then(res => res.json())
                 .then(data => {
                     previewSubject.value = data.subject || '';
-                    if (editorInstance) {
-                        editorInstance.setData(data.body || '');
+                    if (window.EmailStudio) {
+                        window.EmailStudio.setHtml('bulkEmailStudio', data.body || '');
                     } else {
                         document.getElementById('preview_body').value = data.body || '';
                     }
@@ -165,13 +149,12 @@
         const bulkEmailForm = document.getElementById('bulk-email-form');
         if (bulkEmailForm) {
             bulkEmailForm.addEventListener('submit', function(e) {
-                if (editorInstance) {
-                    document.getElementById('preview_body').value = editorInstance.getData();
-                }
+                const body = window.EmailStudio
+                    ? window.EmailStudio.getHtml('bulkEmailStudio').trim()
+                    : document.getElementById('preview_body').value.trim();
 
                 const templateId = templateSelect.value;
                 const subject = previewSubject.value.trim();
-                const body = document.getElementById('preview_body').value.trim();
 
                 if (!templateId) {
                     e.preventDefault();
@@ -190,9 +173,6 @@
                 if (!body || body === '<p></p>') {
                     e.preventDefault();
                     alert('Please enter body text for the email.');
-                    if (editorInstance) {
-                        editorInstance.editing.view.focus();
-                    }
                     return false;
                 }
             });

@@ -1137,8 +1137,8 @@
                     <a href="{{ route('cookie') }}" class="hover:text-white transition-colors">Cookie Policy</a>
                     <a href="{{ route('disclaimer') }}" class="hover:text-white transition-colors">Disclaimer</a>
                 </div>
-                <a href="https://startupwebsupport.com" target="_blank" rel="noopener noreferrer" class="text-[#129aef] hover:text-white transition-colors">
-                    Designed By: Startup Web Support
+                <a href="https://vedantaplacementagency.in" target="_blank" rel="noopener noreferrer" class="text-[#129aef] hover:text-white transition-colors">
+                    Vedanta
                 </a>
             </div>
         </div>

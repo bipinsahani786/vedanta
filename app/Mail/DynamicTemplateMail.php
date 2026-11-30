@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\EmailHtmlNormalizer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -19,7 +20,7 @@ class DynamicTemplateMail extends Mailable
     public function __construct($subjectLine, $bodyContent)
     {
         $this->subjectLine = $subjectLine;
-        $this->bodyContent = $bodyContent;
+        $this->bodyContent = EmailHtmlNormalizer::forDelivery($bodyContent);
     }
 
     public function envelope(): Envelope
