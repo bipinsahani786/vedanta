@@ -636,6 +636,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
     Route::get('/users/import-template', [UserController::class, 'downloadImportTemplate'])->name('users.import-template');
     Route::post('/users/import', [UserController::class, 'import'])->name('users.import');
+    Route::post('/users/import/start', [UserController::class, 'importStart'])->name('users.import.start');
+    Route::post('/users/import/chunk', [UserController::class, 'importChunk'])->name('users.import.chunk');
+    Route::post('/users/import/emails-chunk', [UserController::class, 'importEmailChunk'])->name('users.import.emails-chunk');
+    Route::post('/users/import/finish', [UserController::class, 'importFinish'])->name('users.import.finish');
     Route::post('/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/users/{id}/impersonate', [UserController::class, 'impersonate'])->name('users.impersonate');

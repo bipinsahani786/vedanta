@@ -284,7 +284,7 @@
                 </div>
             </div>
 
-            <form action="{{ route('admin.users.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="return handleImportSubmit(this)">
+            <form id="importUsersForm" action="{{ route('admin.users.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="return handleImportSubmit(event, this)">
                 @csrf
 
                 <div>
@@ -293,7 +293,7 @@
                     </label>
                     <input type="file" id="users_import_file" name="import_file" accept=".xlsx,.csv,.txt" required
                            class="w-full text-xs text-gray-700 border border-gray-300 rounded-xl p-2.5 bg-gray-50 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
-                    <p class="text-[11px] text-gray-400 mt-1">Accepted formats: <code>.xlsx</code>, <code>.csv</code> (max 10 MB, up to 5,000 rows per upload).</p>
+                    <p class="text-[11px] text-gray-400 mt-1">Accepted formats: <code>.xlsx</code>, <code>.csv</code> (max 10 MB, up to 5,000 rows per upload; automatically processed in safe server chunks).</p>
                 </div>
 
                 <div>
@@ -322,7 +322,7 @@
                         <input type="checkbox" name="send_reset_emails" value="1" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
                         <span>
                             <strong class="block">Send Registration &amp; Password Reset Email</strong>
-                            <span class="text-[11px] text-blue-800">Automatically email every newly registered user with confirmation and a direct link to set/reset their password.</span>
+                            <span class="text-[11px] text-blue-800">Automatically email every newly registered user with confirmation and a direct link to set/reset their password (sent in chunks after saving).</span>
                         </span>
                     </label>
                 </div>
@@ -332,8 +332,31 @@
                     Imported users store encrypted passwords only and are required to set a private password on their next login. Admin accounts cannot be created or modified via import.
                 </div>
 
+                <!-- Live Chunked Import Progress Panel -->
+                <div id="importProgressBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span id="importStageLabel" class="font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fas fa-spinner fa-spin text-blue-600"></i>
+                            <span>Preparing upload...</span>
+                        </span>
+                        <span id="importPercentLabel" class="font-mono font-extrabold text-blue-700">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="importProgressBar" class="h-full bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <div id="importCountLabel" class="text-[11px] text-slate-600 font-medium">
+                        Starting chunked import...
+                    </div>
+                    <div id="importLiveStats" class="flex flex-wrap gap-1.5 text-[10px] font-bold"></div>
+                    <p class="text-[10px] text-amber-700 font-semibold">
+                        <i class="fas fa-info-circle mr-1"></i> Please keep this tab open while batches complete cleanly without timeout.
+                    </p>
+                </div>
+
+                <div id="importAjaxError" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold"></div>
+
                 <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
-                    <button type="button" onclick="closeImportUsersModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-200 transition-colors">
+                    <button type="button" id="importCancelBtn" onclick="closeImportUsersModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-200 transition-colors cursor-pointer">
                         Cancel
                     </button>
                     <button type="submit" id="importUsersSubmitBtn" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer">
@@ -347,24 +370,224 @@
 
     @push('scripts')
     <script>
+        let isBulkImportRunning = false;
+
         function openImportUsersModal() {
             document.getElementById('importUsersModal').classList.remove('hidden');
         }
 
         function closeImportUsersModal() {
+            if (isBulkImportRunning) {
+                return;
+            }
             document.getElementById('importUsersModal').classList.add('hidden');
         }
 
-        function handleImportSubmit(form) {
-            const btn = document.getElementById('importUsersSubmitBtn');
-            if (btn) {
-                setTimeout(() => {
-                    btn.disabled = true;
-                    btn.classList.add('opacity-75', 'cursor-not-allowed');
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Importing...</span>';
-                }, 10);
+        async function postImportJsonWithRetry(url, body, isFormData = false, maxRetries = 2) {
+            const csrfToken = document.querySelector('#importUsersForm input[name="_token"]')?.value || '';
+            let lastErr = null;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const headers = {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken,
+                    };
+                    if (!isFormData) {
+                        headers['Content-Type'] = 'application/json';
+                    }
+
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers,
+                        body: isFormData ? body : JSON.stringify(body),
+                        credentials: 'same-origin',
+                    });
+
+                    const text = await res.text();
+                    let data = null;
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        throw new Error('Server returned HTTP ' + res.status + '.');
+                    }
+
+                    if (!res.ok || !data || data.ok === false) {
+                        const errMsg = (data && (data.message || (data.errors ? Object.values(data.errors).flat()[0] : null)))
+                            || ('Request failed with HTTP ' + res.status);
+                        // Do not retry 4xx validation/client errors
+                        if (res.status >= 400 && res.status < 500) {
+                            const err = new Error(errMsg);
+                            err.noRetry = true;
+                            throw err;
+                        }
+                        throw new Error(errMsg);
+                    }
+
+                    return data;
+                } catch (err) {
+                    lastErr = err;
+                    if (err.noRetry || attempt >= maxRetries) {
+                        throw err;
+                    }
+                    await new Promise(r => setTimeout(r, 1500));
+                }
             }
-            return true;
+            throw lastErr;
+        }
+
+        function updateImportProgressUI(pct, stageText, countText, stats = null) {
+            const bar = document.getElementById('importProgressBar');
+            const pctEl = document.getElementById('importPercentLabel');
+            const stageEl = document.getElementById('importStageLabel');
+            const countEl = document.getElementById('importCountLabel');
+            const statsEl = document.getElementById('importLiveStats');
+
+            const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+            if (bar) bar.style.width = clamped + '%';
+            if (pctEl) pctEl.textContent = clamped + '%';
+            if (stageEl) {
+                stageEl.innerHTML = '<i class="fas fa-spinner fa-spin text-blue-600"></i> <span>' + stageText + '</span>';
+            }
+            if (countEl) countEl.textContent = countText;
+
+            if (stats && statsEl) {
+                statsEl.innerHTML =
+                    '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Created: ' + (stats.created || 0) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Updated: ' + (stats.updated || 0) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Skipped: ' + (stats.skipped || 0) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Failed: ' + (stats.failed || 0) + '</span>' +
+                    (stats.emails_sent !== undefined ? '<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Emails: ' + stats.emails_sent + '</span>' : '');
+            }
+        }
+
+        async function handleImportSubmit(event, form) {
+            if (typeof window.fetch !== 'function' || typeof window.FormData !== 'function') {
+                return true; // Native form fallback for legacy environments
+            }
+
+            event.preventDefault();
+            if (isBulkImportRunning) {
+                return false;
+            }
+
+            const btn = document.getElementById('importUsersSubmitBtn');
+            const cancelBtn = document.getElementById('importCancelBtn');
+            const progressBox = document.getElementById('importProgressBox');
+            const errBox = document.getElementById('importAjaxError');
+
+            isBulkImportRunning = true;
+            if (errBox) {
+                errBox.classList.add('hidden');
+                errBox.textContent = '';
+            }
+            if (progressBox) {
+                progressBox.classList.remove('hidden');
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Importing in Chunks...</span>';
+            }
+            if (cancelBtn) {
+                cancelBtn.disabled = true;
+                cancelBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+
+            try {
+                updateImportProgressUI(2, 'Uploading & parsing spreadsheet...', 'Splitting file into small safe batches...');
+
+                const startData = await postImportJsonWithRetry(
+                    @json(route('admin.users.import.start'), JSON_UNESCAPED_SLASHES),
+                    new FormData(form),
+                    true,
+                    1
+                );
+
+                const importId = startData.import_id;
+                const totalRows = startData.total_rows;
+                const totalChunks = startData.total_chunks;
+                const sendEmails = !!startData.send_reset_emails;
+
+                let lastChunkData = null;
+                const dbWeight = sendEmails ? 65 : 95;
+
+                // Phase 1: Import DB rows in small 25-row batches
+                for (let idx = 0; idx < totalChunks; idx++) {
+                    lastChunkData = await postImportJsonWithRetry(
+                        @json(route('admin.users.import.chunk'), JSON_UNESCAPED_SLASHES),
+                        { import_id: importId, chunk_index: idx },
+                        false,
+                        2
+                    );
+
+                    const pct = 5 + (((idx + 1) / totalChunks) * dbWeight);
+                    updateImportProgressUI(
+                        pct,
+                        'Phase 1/' + (sendEmails ? '2' : '1') + ': Saving users in safe chunks...',
+                        'Processed ' + lastChunkData.processed_rows + ' of ' + totalRows + ' rows (Batch ' + (idx + 1) + '/' + totalChunks + ')',
+                        lastChunkData
+                    );
+                }
+
+                // Phase 2: Send welcome/password reset emails in small 15-email batches
+                const totalEmailChunks = lastChunkData ? (lastChunkData.email_chunks || 0) : 0;
+                const notifyTotal = lastChunkData ? (lastChunkData.notify_total || 0) : 0;
+
+                if (sendEmails && totalEmailChunks > 0) {
+                    for (let eIdx = 0; eIdx < totalEmailChunks; eIdx++) {
+                        const mailData = await postImportJsonWithRetry(
+                            @json(route('admin.users.import.emails-chunk'), JSON_UNESCAPED_SLASHES),
+                            { import_id: importId, email_chunk_index: eIdx },
+                            false,
+                            2
+                        );
+
+                        const pct = 70 + (((eIdx + 1) / totalEmailChunks) * 26);
+                        updateImportProgressUI(
+                            pct,
+                            'Phase 2/2: Sending welcome & reset emails...',
+                            'Sent ' + mailData.emails_sent + ' of ' + notifyTotal + ' emails (Batch ' + (eIdx + 1) + '/' + totalEmailChunks + ')',
+                            {
+                                created: lastChunkData.created,
+                                updated: lastChunkData.updated,
+                                skipped: lastChunkData.skipped,
+                                failed: lastChunkData.failed,
+                                emails_sent: mailData.emails_sent,
+                            }
+                        );
+                    }
+                }
+
+                updateImportProgressUI(98, 'Finalizing import report...', 'Almost done...');
+                const finishData = await postImportJsonWithRetry(
+                    @json(route('admin.users.import.finish'), JSON_UNESCAPED_SLASHES),
+                    { import_id: importId },
+                    false,
+                    1
+                );
+
+                updateImportProgressUI(100, 'Import complete! Reloading summary...', 'Redirecting...');
+                window.location.href = finishData.redirect_url || @json(route('admin.users.index'), JSON_UNESCAPED_SLASHES);
+            } catch (err) {
+                isBulkImportRunning = false;
+                if (errBox) {
+                    errBox.textContent = 'Import interrupted: ' + (err.message || 'Unknown error occurred.');
+                    errBox.classList.remove('hidden');
+                }
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                    btn.innerHTML = '<i class="fas fa-upload"></i> <span>Upload &amp; Import Users</span>';
+                }
+                if (cancelBtn) {
+                    cancelBtn.disabled = false;
+                    cancelBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            return false;
         }
     </script>
     @endpush
