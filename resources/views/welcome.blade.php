@@ -222,7 +222,7 @@
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 relative z-10">
             @foreach($categories as $category)
             <a href="{{ route('category.jobs', $category->id) }}"
-                class="block bg-[#129aef] border-none rounded-xl p-8 text-center text-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer group reveal shadow-md flex flex-col items-center justify-center no-underline">
+                class="block bg-[#129aef] border-2 border-[#ffb800] rounded-xl p-8 text-center text-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer group reveal shadow-md flex flex-col items-center justify-center no-underline">
                 <i class="fas fa-briefcase text-4xl mb-4 block text-white group-hover:scale-110 transition-transform"></i>
                 <h3 class="text-sm font-semibold mb-4">{{ $category->name }}</h3>
                 <div class="bg-white text-[#129aef] px-5 py-2 rounded-full text-xs font-bold inline-block shadow-sm mt-3">

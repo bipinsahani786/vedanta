@@ -44,8 +44,8 @@
                     </div>
 
                     <!-- Teacher Photo -->
-                    <div class="w-full h-full relative overflow-hidden rounded-2xl border border-white/20 shadow-lg">
-                        <img src="{{ asset('images/educator_popup.jpg') }}" alt="Educator" class="w-full h-full object-cover object-top rounded-2xl">
+                    <div class="w-full h-full relative overflow-hidden rounded-2xl border border-white/20 shadow-lg bg-[#041a38]" style="position: relative; width: 100%; height: 100%; border-radius: 1rem; overflow: hidden;">
+                        <img src="/images/educator_popup.jpg" onerror="this.onerror=null;this.src='{{ asset('images/educator_popup.jpg') }}';" alt="Educator" class="absolute inset-0 w-full h-full object-cover object-top block rounded-2xl" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; display: block;">
                     </div>
 
                     <!-- Floating Pill Badge -->
