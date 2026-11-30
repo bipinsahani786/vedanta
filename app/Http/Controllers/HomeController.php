@@ -266,6 +266,102 @@ class HomeController extends Controller
 
         return back()->with('success', 'Thank you for your message. We will get back to you shortly.');
     }
+
+    public function storeWhatsAppLead(\Illuminate\Http\Request $request, \App\Services\KrayaService $kraya)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'required|string|max:20',
+            'email' => 'nullable|email|max:255',
+            'inquiry_type' => 'nullable|string|max:100',
+            'message' => 'nullable|string|max:1000',
+        ]);
+
+        $cleanName = trim((string) $validated['name']);
+        $cleanPhone = trim((string) $validated['phone']);
+        $formattedPhone = $kraya->formatPhone($cleanPhone);
+
+        if ($formattedPhone === null) {
+            $errorMsg = 'Please enter a valid 10-digit WhatsApp mobile number.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $errorMsg,
+                    'errors' => ['phone' => [$errorMsg]],
+                ], 422);
+            }
+
+            return back()->withErrors(['phone' => $errorMsg])->withInput();
+        }
+
+        $inquiryType = trim((string) ($validated['inquiry_type'] ?? 'General Enquiry')) ?: 'General Enquiry';
+        $cleanEmail = !empty($validated['email']) ? strtolower(trim((string) $validated['email'])) : null;
+        $cleanMessage = trim((string) ($validated['message'] ?? ''));
+
+        $storedMessage = '[WhatsApp Chat - ' . $inquiryType . '] '
+            . ($cleanMessage !== '' ? $cleanMessage : 'Visitor requested WhatsApp chat from website.');
+
+        $contactLead = \App\Models\ContactLead::create([
+            'name' => $cleanName,
+            'email' => $cleanEmail,
+            'phone' => $formattedPhone,
+            'message' => $storedMessage,
+        ]);
+
+        $krayaSynced = false;
+        try {
+            $krayaSynced = $kraya->upsertLead(
+                $cleanName,
+                $formattedPhone,
+                $cleanEmail,
+                $storedMessage,
+                [
+                    'source' => 'Website WhatsApp Chat',
+                    'inquiry_type' => $inquiryType,
+                    'contact_lead_id' => $contactLead->id,
+                ]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Kraya sync failed on WhatsApp lead modal: ' . $e->getMessage());
+        }
+
+        try {
+            $adminUser = \App\Models\User::where('role', 'admin')->first();
+            if ($adminUser) {
+                \Illuminate\Support\Facades\DB::table('notifications')->insert([
+                    'id' => \Illuminate\Support\Str::uuid(),
+                    'type' => 'App\Notifications\NewContactLead',
+                    'notifiable_type' => 'App\Models\User',
+                    'notifiable_id' => $adminUser->id,
+                    'data' => json_encode([
+                        'title' => 'New WhatsApp Chat Lead',
+                        'message' => $cleanName . ' (' . $inquiryType . ') initiated a WhatsApp enquiry.',
+                    ]),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Admin notification failed for WhatsApp lead: ' . $e->getMessage());
+        }
+
+        $waText = "Hello Vedanta Placement Agency, I am {$cleanName} ({$inquiryType}).";
+        if ($cleanMessage !== '') {
+            $waText .= ' ' . $cleanMessage;
+        }
+        $whatsappUrl = 'https://wa.me/917070938975?text=' . rawurlencode($waText);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'kraya_synced' => $krayaSynced,
+                'whatsapp_url' => $whatsappUrl,
+                'message' => 'Details saved! Opening WhatsApp...',
+            ]);
+        }
+
+        return redirect()->away($whatsappUrl);
+    }
    
 
         public function services()

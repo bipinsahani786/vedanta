@@ -78,6 +78,7 @@ Route::get('/services/{slug}', [HomeController::class, 'serviceDetails'])->name(
 Route::view('/hiring-process', 'hiring')->name('hiring');
 Route::view('/contact', 'contact')->name('contact');
 Route::post('/contact', [HomeController::class, 'storeContact'])->name('contact.store');
+Route::post('/whatsapp/lead', [HomeController::class, 'storeWhatsAppLead'])->name('whatsapp.lead.store');
 Route::view('/apply', 'apply')->name('apply');
 Route::get('/post-job', [JobController::class, 'showPostJobForm'])->name('post-job');
 Route::post('/post-job', [JobController::class, 'storeJobQuery'])->name('post-job.store');

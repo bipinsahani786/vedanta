@@ -1435,6 +1435,7 @@
 
     @include('partials.auth-choice-modal')
     @include('partials.job-share-modal')
+    @include('partials.whatsapp-lead-modal')
 
     @stack('scripts')
 </body>
