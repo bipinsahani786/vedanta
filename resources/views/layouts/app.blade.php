@@ -1053,6 +1053,80 @@
 
             @include('partials.whatsapp-channel-card', ['variant' => 'footer'])
 
+            <!-- 100% Secured Payments Strip -->
+            <div class="mb-5 bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3.5 flex flex-col md:flex-row items-center justify-between gap-3.5">
+                <div class="flex items-center gap-2.5 text-center md:text-left">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i class="fas fa-shield-alt text-sm"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center justify-center md:justify-start gap-1.5">
+                            <span class="text-xs font-extrabold text-white tracking-wide uppercase">100% Secured Payments</span>
+                            <i class="fas fa-lock text-[#ffb800] text-[10px]"></i>
+                        </div>
+                        <p class="text-[11px] text-slate-300 m-0 leading-tight">256-Bit SSL Encrypted &bull; Trusted Payment Methods</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <!-- PhonePe -->
+                    <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="PhonePe">
+                        <svg width="18" height="18" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true">
+                            <circle cx="12" cy="12" r="11" fill="#5f259f"/>
+                            <path d="M7.5 7.75h8.25v1.6h-1.85v6.45h-1.75v-3.2c-.55.35-1.2.55-1.9.55-1.75 0-2.95-1.15-2.95-2.85 0-.4.07-.78.2-1.12h1.68c-.1.28-.16.58-.16.92 0 .88.55 1.48 1.45 1.48.62 0 1.2-.3 1.58-.8V9.35H7.5v-1.6z" fill="#ffffff"/>
+                        </svg>
+                        <span class="text-[#5f259f] font-extrabold text-[11px] tracking-tight leading-none">PhonePe</span>
+                    </span>
+
+                    <!-- UPI -->
+                    <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="UPI">
+                        <span class="text-[#0f172a] font-black italic text-[12px] tracking-tight leading-none">UPI</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true">
+                            <polygon points="3,4 12,12 3,20" fill="#f37e20"/>
+                            <polygon points="10,4 19,12 10,20" fill="#097939"/>
+                        </svg>
+                    </span>
+
+                    <!-- VISA -->
+                    <span class="inline-flex items-center justify-center bg-white rounded-lg px-3 h-8 shadow-sm border border-white/20 select-none" title="Visa">
+                        <svg width="40" height="14" viewBox="0 0 64 20" class="shrink-0" aria-hidden="true">
+                            <text x="3" y="16" fill="#1a1f71" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="18" letter-spacing="0.5">VISA</text>
+                            <polygon points="1,4 11,4 7,8" fill="#f7b600"/>
+                        </svg>
+                    </span>
+
+                    <!-- Mastercard -->
+                    <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="Mastercard">
+                        <svg width="24" height="16" viewBox="0 0 36 24" class="shrink-0" aria-hidden="true">
+                            <circle cx="13" cy="12" r="9.5" fill="#eb001b"/>
+                            <circle cx="23" cy="12" r="9.5" fill="#f79e1b"/>
+                            <path d="M18 4.15a9.47 9.47 0 0 0-3.48 7.85A9.47 9.47 0 0 0 18 19.85a9.47 9.47 0 0 0 3.48-7.85A9.47 9.47 0 0 0 18 4.15z" fill="#ff5f00"/>
+                        </svg>
+                        <span class="text-[#0f172a] font-bold text-[10.5px] tracking-tight leading-none">Mastercard</span>
+                    </span>
+
+                    <!-- Debit Card -->
+                    <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="Debit Card">
+                        <svg width="20" height="14" viewBox="0 0 24 16" class="shrink-0" aria-hidden="true">
+                            <rect x="0.5" y="0.5" width="23" height="15" rx="2.5" fill="#0284c7" stroke="#0369a1"/>
+                            <rect x="1" y="3.5" width="22" height="2.5" fill="#0f172a"/>
+                            <rect x="3" y="8.5" width="4.5" height="3.2" rx="0.6" fill="#fbbf24"/>
+                        </svg>
+                        <span class="text-[#0f172a] font-extrabold text-[11px] tracking-tight leading-none">Debit Card</span>
+                    </span>
+
+                    <!-- Credit Card -->
+                    <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="Credit Card">
+                        <svg width="20" height="14" viewBox="0 0 24 16" class="shrink-0" aria-hidden="true">
+                            <rect x="0.5" y="0.5" width="23" height="15" rx="2.5" fill="#0f172a" stroke="#1e293b"/>
+                            <rect x="1" y="3.5" width="22" height="2.5" fill="#ffb800"/>
+                            <rect x="3" y="8.5" width="4.5" height="3.2" rx="0.6" fill="#fde68a"/>
+                        </svg>
+                        <span class="text-[#0f172a] font-extrabold text-[11px] tracking-tight leading-none">Credit Card</span>
+                    </span>
+                </div>
+            </div>
+
             <!-- Bottom Legal & Copyright Bar -->
             <div class="border-t border-white/10 pt-5 flex flex-col lg:flex-row justify-between items-center gap-3 text-[11px] text-slate-400">
                 <p class="m-0">Copyright &copy; {{ date('Y') }} Vedanta Placement Agency<sup>&reg;</sup>. All rights reserved.</p>
