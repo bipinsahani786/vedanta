@@ -216,6 +216,18 @@
                                             </button>
                                         @endif
                                     </form>
+                                    <form action="{{ route('admin.users.destroy', $user->id) }}" method="POST" class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="p-2 text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 rounded-lg transition-colors cursor-pointer"
+                                                title="Delete User"
+                                                data-user-name="{{ $user->name }}"
+                                                data-user-email="{{ $user->email }}"
+                                                onclick="return confirm('Permanently delete ' + this.dataset.userName + ' (' + this.dataset.userEmail + ')? This action cannot be undone.');">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

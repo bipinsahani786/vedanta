@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -504,6 +506,96 @@ class UserController extends Controller
 
         $status = $user->is_active ? 'activated' : 'deactivated';
         return back()->with('success', "User account has been {$status}.");
+    }
+
+    public function destroy($id)
+    {
+        $user = User::with(['profile', 'employerProfile'])->findOrFail($id);
+
+        if ($user->role === 'admin') {
+            return back()->with('error', 'Cannot delete an admin account.');
+        }
+
+        if ((int) $user->id === (int) auth()->id()) {
+            return back()->with('error', 'Cannot delete your own logged-in account.');
+        }
+
+        $filesToDelete = [];
+        if ($user->profile) {
+            foreach ([
+                'resume_path',
+                'salary_slip_path',
+                'offer_letter_path',
+                'profile_photo_path',
+                'agreement_pdf_path',
+                'manual_agreement_path',
+                'passport_photo_path',
+                'live_photo_path',
+            ] as $column) {
+                $path = $user->profile->{$column} ?? null;
+                if (!empty($path)) {
+                    $filesToDelete[] = $path;
+                }
+            }
+        }
+
+        if ($user->employerProfile) {
+            foreach (['logo_path', 'agreement_path'] as $column) {
+                $path = $user->employerProfile->{$column} ?? null;
+                if (!empty($path)) {
+                    $filesToDelete[] = $path;
+                }
+            }
+        }
+
+        $deletedLabel = trim($user->name . ' (' . $user->email . ')');
+        $userId = $user->id;
+        $userEmail = $user->email;
+
+        try {
+            DB::transaction(function () use ($user, $userId, $userEmail): void {
+                if (Schema::hasTable('sessions')) {
+                    DB::table('sessions')->where('user_id', $userId)->delete();
+                }
+
+                if ($userEmail && Schema::hasTable('password_reset_tokens')) {
+                    DB::table('password_reset_tokens')->where('email', $userEmail)->delete();
+                }
+
+                if (Schema::hasTable('notifications')) {
+                    DB::table('notifications')
+                        ->where('notifiable_type', User::class)
+                        ->where('notifiable_id', $userId)
+                        ->delete();
+                }
+
+                $user->delete();
+            });
+        } catch (Throwable $e) {
+            Log::error('Admin user delete failed', [
+                'user_id' => $userId,
+                'email' => $userEmail,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Unable to delete user right now. Please try again.');
+        }
+
+        foreach (array_unique($filesToDelete) as $filePath) {
+            try {
+                if (Storage::disk('public')->exists($filePath)) {
+                    Storage::disk('public')->delete($filePath);
+                }
+            } catch (Throwable $e) {
+                Log::warning('Failed to delete user storage artifact', [
+                    'user_id' => $userId,
+                    'path' => $filePath,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return back()->with('success', "User {$deletedLabel} has been deleted.");
     }
 
     public function impersonate($id)
