@@ -234,11 +234,13 @@
                                             </div>
                                         @elseif($app->status === 'shortlisted' && !$app->remarks)
                                             <div class="mt-6 p-4 bg-accent-yellow/5 border border-accent-yellow/20 rounded-xl">
-                                                <p class="text-sm text-text-main flex items-center gap-2">
-                                                    <i class="fas fa-info-circle text-accent-yellow"></i>
-                                                    Your profile has been forwarded to the school. The school will contact you
-                                                    directly to schedule an interview.
-                                                </p>
+                                                <div class="text-sm text-text-main flex items-start gap-2.5">
+                                                    <i class="fas fa-info-circle text-accent-yellow mt-0.5 shrink-0"></i>
+                                                    <div class="space-y-1.5 leading-relaxed">
+                                                        <p>Your application and CV have been forwarded to the school for review. The school will assess your profile and let us know whether you have been shortlisted.</p>
+                                                        <p>We’ll share the school’s decision with you by email as soon as we receive it. Thank you for your patience and interest in this opportunity.</p>
+                                                    </div>
+                                                </div>
                                             </div>
                                         @endif
                                     </div>

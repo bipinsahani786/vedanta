@@ -30,7 +30,7 @@ class ApplicationForwarded extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Interview Shortlisted: ' . $this->application->jobPost->title,
+            subject: 'Application Forwarded to School: ' . $this->application->jobPost->title,
         );
     }
 

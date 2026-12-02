@@ -26,7 +26,9 @@ Your application status is now: **{{ $statusDisplayLabel }}**
 @if($application->status === 'interviewed')
 Congratulations! You have been shortlisted for a scheduled interview. Please check the interview details below (or in your dashboard) and be prepared on time.
 @elseif($application->status === 'shortlisted')
-Congratulations! Your profile has been shortlisted and forwarded to the school. We will let you know if the school schedules an interview.
+Your application and CV have been forwarded to the school for review. The school will assess your profile and let us know whether you have been shortlisted.
+
+We’ll share the school’s decision with you by email as soon as we receive it. Thank you for your patience and interest in this opportunity.
 @elseif($application->status === 'hired')
 Congratulations! You have been selected for this position. Please check your dashboard for further instructions and service charge details.
 @elseif($application->status === 'rejected')

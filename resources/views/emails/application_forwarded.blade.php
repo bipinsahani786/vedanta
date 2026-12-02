@@ -3,13 +3,15 @@
     <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 60px; max-width: 100%;">
 </div>
 
-# Application Shortlisted
+# Application Forwarded to School
 
 Dear **{{ $application->candidate->name }}**,
 
-We have great news! Your application for the position of **{{ $application->jobPost->title }}** at **{{ $application->jobPost->employer->name ?? 'our partner school' }}** has been reviewed and shortlisted.
+Regarding your application for **{{ $application->jobPost->title }}**:
 
-Your profile has been forwarded to the school administration. The school will directly contact you or schedule an interview with you shortly. Please keep an eye on your email and phone.
+Your application and CV have been forwarded to the school for review. The school will assess your profile and let us know whether you have been shortlisted.
+
+We’ll share the school’s decision with you by email as soon as we receive it. Thank you for your patience and interest in this opportunity.
 
 @if($application->remarks)
 <x-mail::panel>
