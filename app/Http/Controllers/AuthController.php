@@ -30,6 +30,7 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $request->session()->forget(['admin_id', 'impersonate_admin_id']);
             $user = Auth::user();
+            $this->markPortalLoginPopupFlags($user);
 
             $mustChangePassword = $user->isCandidate() && $user->requiresPasswordChange();
 
@@ -152,6 +153,16 @@ class AuthController extends Controller
         return back()->withErrors(['otp' => 'Invalid or expired OTP.']);
     }
 
+    protected function markPortalLoginPopupFlags(User $user): void
+    {
+        if ($user->role === 'employer') {
+            session()->flash('employer_just_logged_in', true);
+        } elseif ($user->role === 'candidate') {
+            session()->flash('candidate_just_logged_in', true);
+            session(['candidate_pending_incomplete_modal' => true]);
+        }
+    }
+
     protected function redirectAuthenticatedUser(User $user)
     {
         if ($user->role === 'admin') {
@@ -159,7 +170,7 @@ class AuthController extends Controller
         }
 
         if ($user->role === 'employer') {
-            session()->flash('employer_just_logged_in', true);
+            $this->markPortalLoginPopupFlags($user);
             return redirect()->intended('/employer/dashboard');
         }
 
@@ -169,7 +180,7 @@ class AuthController extends Controller
                 ->with('warning', 'You signed in with a temporary password. Please set a new private password to continue.');
         }
 
-        session()->flash('candidate_just_logged_in', true);
+        $this->markPortalLoginPopupFlags($user);
 
         return redirect()->intended('/candidate/dashboard');
     }

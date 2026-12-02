@@ -1290,7 +1290,13 @@ class UserController extends Controller
         session()->save();
 
         if ($user->role === 'employer') {
+            session()->flash('employer_just_logged_in', true);
             return redirect()->route('employer.dashboard');
+        }
+
+        if ($user->role === 'candidate') {
+            session()->flash('candidate_just_logged_in', true);
+            session(['candidate_pending_incomplete_modal' => true]);
         }
 
         return redirect()->route('candidate.dashboard');

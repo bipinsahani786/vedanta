@@ -91,6 +91,8 @@ class CandidateAuthController extends Controller
 
             event(new Registered($user));
             Auth::login($user);
+            session()->flash('candidate_just_logged_in', true);
+            session(['candidate_pending_incomplete_modal' => true]);
 
             return redirect()->route('candidate.wizard');
         } catch (\Illuminate\Database\UniqueConstraintViolationException | \Illuminate\Database\QueryException $e) {

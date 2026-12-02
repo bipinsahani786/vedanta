@@ -43,23 +43,48 @@
         $pendingStepText = 'Your agreement and payment are done! Complete your profile 100% to unlock job applications.';
         $wizardUrl = route('candidate.wizard', ['step' => 4]);
     }
+    $candJustLoggedIn = (bool) (session('candidate_just_logged_in', false) || session()->pull('candidate_pending_incomplete_modal', false));
 @endphp
 
-@if(!$isRegistrationComplete && !$profileDetailsDone)
+@if(!$isRegistrationComplete)
 <div x-data="{
         showModal: false,
         storageKey: 'vpa_incomplete_popup_dismissed_{{ $user->id ?? 0 }}',
-        suppressForWalkthrough: {{ ($shouldStartWalkthrough ?? false) ? 'true' : 'false' }},
+        justLoggedIn: {{ $candJustLoggedIn ? 'true' : 'false' }},
         init() {
-            if (this.suppressForWalkthrough) {
+            if (this.justLoggedIn) {
+                try {
+                    sessionStorage.removeItem(this.storageKey);
+                } catch (e) {}
+            }
+
+            let isDismissed = false;
+            try {
+                isDismissed = sessionStorage.getItem(this.storageKey) === '1';
+            } catch (e) {}
+
+            if (!this.justLoggedIn && isDismissed) {
                 return;
             }
-            try {
-                if (!sessionStorage.getItem(this.storageKey)) {
-                    this.showModal = true;
-                }
-            } catch (e) {
-                this.showModal = true;
+
+            const openWhenReady = () => {
+                setTimeout(() => {
+                    const wtDialog = document.querySelector('#platform-walkthrough-root [role=dialog]');
+                    const isTourOpen = wtDialog && window.getComputedStyle(wtDialog).display !== 'none';
+                    if (isTourOpen) {
+                        window.addEventListener('platform-walkthrough-closed', () => {
+                            setTimeout(() => { this.showModal = true; }, 180);
+                        }, { once: true });
+                    } else {
+                        this.showModal = true;
+                    }
+                }, 450);
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', openWhenReady, { once: true });
+            } else {
+                openWhenReady();
             }
         },
         close() {

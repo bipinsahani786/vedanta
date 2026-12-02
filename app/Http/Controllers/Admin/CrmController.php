@@ -1379,6 +1379,8 @@ class CrmController extends Controller
         session(['admin_id' => auth()->id()]);
 
         Auth::login($candidate);
+        session()->flash('candidate_just_logged_in', true);
+        session(['candidate_pending_incomplete_modal' => true]);
 
         return redirect()->route('candidate.dashboard');
     }
