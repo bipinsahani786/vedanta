@@ -1071,11 +1071,15 @@
                 <div class="flex flex-wrap items-center justify-center gap-2">
                     <!-- PhonePe -->
                     <span class="inline-flex items-center gap-1.5 bg-white rounded-lg px-2.5 h-8 shadow-sm border border-white/20 select-none" title="PhonePe">
-                        <svg width="18" height="18" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" class="shrink-0" aria-hidden="true">
                             <circle cx="12" cy="12" r="11" fill="#5f259f"/>
-                            <path d="M7.5 7.75h8.25v1.6h-1.85v6.45h-1.75v-3.2c-.55.35-1.2.55-1.9.55-1.75 0-2.95-1.15-2.95-2.85 0-.4.07-.78.2-1.12h1.68c-.1.28-.16.58-.16.92 0 .88.55 1.48 1.45 1.48.62 0 1.2-.3 1.58-.8V9.35H7.5v-1.6z" fill="#ffffff"/>
+                            <circle cx="9.4" cy="5.2" r="1.05" fill="#ffffff"/>
+                            <line x1="9.6" y1="5.3" x2="13.9" y2="8.2" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="6.7" y1="8.3" x2="17.3" y2="8.3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+                            <line x1="14.2" y1="8.3" x2="14.2" y2="17.3" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round"/>
+                            <path d="M8.9 8.5v3.7c0 1.85 1.15 3 2.75 3 1.05 0 1.95-.45 2.55-1.3" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
-                        <span class="text-[#5f259f] font-extrabold text-[11px] tracking-tight leading-none">PhonePe</span>
+                        <span class="text-[#5f259f] font-extrabold text-[11.5px] tracking-tight leading-none">PhonePe</span>
                     </span>
 
                     <!-- UPI -->
@@ -1137,9 +1141,9 @@
                     <a href="{{ route('cookie') }}" class="hover:text-white transition-colors">Cookie Policy</a>
                     <a href="{{ route('disclaimer') }}" class="hover:text-white transition-colors">Disclaimer</a>
                 </div>
-                <a href="https://vedantaplacementagency.in" target="_blank" rel="noopener noreferrer" class="text-[#129aef] hover:text-white transition-colors">
-                    Vedanta
-                </a>
+                <span class="text-slate-400">
+                    Developed by - <a href="https://vedantaplacementagency.in" target="_blank" rel="noopener noreferrer" class="text-[#129aef] hover:text-white font-semibold transition-colors">Vedanta Technologies</a>
+                </span>
             </div>
         </div>
     </footer>
