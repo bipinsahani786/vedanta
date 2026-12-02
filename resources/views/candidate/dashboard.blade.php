@@ -3,6 +3,8 @@
 @section('candidate_content')
 {{-- Popup Modal for Incomplete Registration / Profile --}}
 @include('candidate.partials.incomplete-profile-modal')
+{{-- Popup Modal for Standard Plan -> Premium Upgrade --}}
+@include('candidate.partials.upgrade-premium-modal')
 
 @php
     $dashUser = auth()->user();

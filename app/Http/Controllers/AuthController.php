@@ -159,7 +159,10 @@ class AuthController extends Controller
             session()->flash('employer_just_logged_in', true);
         } elseif ($user->role === 'candidate') {
             session()->flash('candidate_just_logged_in', true);
-            session(['candidate_pending_incomplete_modal' => true]);
+            session([
+                'candidate_pending_incomplete_modal' => true,
+                'candidate_pending_upgrade_modal' => true,
+            ]);
         }
     }
 
