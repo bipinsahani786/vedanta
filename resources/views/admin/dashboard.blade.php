@@ -349,7 +349,7 @@
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
             <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
                 <h3 class="font-bold text-gray-800 text-lg">Recent Applications</h3>
-                <a href="{{ route('admin.crm.index') }}" class="text-sm font-semibold text-[#00a8e8] hover:text-[#008ecc] flex items-center gap-1 transition-colors">
+                <a href="{{ route('admin.applications.index') }}" class="text-sm font-semibold text-[#00a8e8] hover:text-[#008ecc] flex items-center gap-1 transition-colors">
                     View All <i class="fas fa-arrow-right text-[10px] ml-1"></i>
                 </a>
             </div>
