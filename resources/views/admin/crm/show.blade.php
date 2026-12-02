@@ -798,9 +798,9 @@
                         </div>
                     @endif
 
-                    <div class="w-full md:w-auto flex-1">
+                    <div class="w-full md:w-auto flex-1 min-w-0">
                         <label class="block text-xs font-medium text-gray-700 mb-1">Select Hired Job Application</label>
-                        <select name="job_application_id" id="job_application_id" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500" required>
+                        <select name="job_application_id" id="job_application_id" class="w-full min-w-0 max-w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500" required>
                             <option value="">-- Select Application --</option>
                             @php
                                 $hiredApps = $candidate->applications->where('status', 'hired');
@@ -985,19 +985,26 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
     <!-- Job Applications -->
     <div class="lg:col-span-8 bg-white overflow-hidden shadow-sm rounded-2xl border border-gray-100 p-5 sm:p-6 min-w-0">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-            <h3 class="text-lg font-bold text-gray-900 shrink-0">Job Applications</h3>
-            <form action="{{ route('admin.crm.application.assign', $candidate->id) }}" method="POST" class="flex flex-col sm:flex-row gap-2 w-full md:max-w-lg">
-                @csrf
-                <select name="job_post_id" required class="text-xs rounded-lg border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 flex-1">
-                    <option value="">-- Assign a Job to Candidate --</option>
-                    @foreach($availableJobs as $job)
-                        <option value="{{ $job->id }}">{{ $job->title }} ({{ $job->job_code }}) - {{ $job->school_name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 transition shadow-sm whitespace-nowrap cursor-pointer">Assign Job</button>
-            </form>
+        <div class="flex items-center justify-between gap-3 mb-3">
+            <h3 class="text-lg font-bold text-gray-900">Job Applications</h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
+                {{ $candidate->applications->count() }} Assigned
+            </span>
         </div>
+
+        <form action="{{ route('admin.crm.application.assign', $candidate->id) }}" method="POST" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 mb-5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            @csrf
+            <select name="job_post_id" required class="w-full min-w-0 flex-1 max-w-full truncate text-xs rounded-lg border-gray-300 bg-white shadow-sm px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="">-- Assign a Job to Candidate --</option>
+                @foreach($availableJobs as $job)
+                    <option value="{{ $job->id }}">{{ $job->title }} ({{ $job->job_code }}) - {{ $job->school_name }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm whitespace-nowrap cursor-pointer">
+                <i class="fas fa-plus text-[10px]"></i>
+                <span>Assign Job</span>
+            </button>
+        </form>
 
         @forelse($candidate->applications as $app)
             <div class="mb-4 pb-4 border-b border-gray-100 last:border-0 last:mb-0 last:pb-0">
@@ -1318,7 +1325,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <select name="school_display_mode" class="flex-1 min-w-[160px] rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-700 outline-none">
+                        <select name="school_display_mode" class="flex-1 min-w-0 sm:min-w-[160px] max-w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-700 outline-none">
                             <option value="vpa_id" {{ ($candidate->profile->school_display_mode ?? 'vpa_id') === 'vpa_id' ? 'selected' : '' }}>Show Identifier: VPA ID Only</option>
                             <option value="masked_name" {{ ($candidate->profile->school_display_mode ?? '') === 'masked_name' ? 'selected' : '' }}>Show Identifier: Masked Name + ID</option>
                             <option value="full_name" {{ ($candidate->profile->school_display_mode ?? '') === 'full_name' ? 'selected' : '' }}>Show Identifier: Full Name</option>
