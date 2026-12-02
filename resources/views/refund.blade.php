@@ -131,7 +131,7 @@
             </p>
 
             <p class="text-text-secondary font-semibold mb-2">
-                Teaching Staff
+                Teaching Staff (PRT, TGT, PGT &amp; Classroom Teaching Roles)
             </p>
 
             <p class="text-text-secondary leading-7 mb-4">
@@ -147,7 +147,7 @@
             </p>
 
             <p class="text-text-secondary font-semibold mb-2">
-                Non-Teaching Staff
+                Management / Leadership &amp; Non-Teaching Staff (Principal, Vice Principal, Academic Coordinator, Head of Boarding, Administrative &amp; Non-Teaching Roles)
             </p>
 
             <p class="text-text-secondary leading-7 mb-4">

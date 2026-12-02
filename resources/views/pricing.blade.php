@@ -224,7 +224,7 @@
                 </div>
 
                 <p class="text-xs text-slate-600 leading-relaxed mb-4">
-                    Applicable to PRT, TGT, PGT, Principal, Vice Principal, Academic Coordinator, Head of Boarding, and all academic/teaching positions.
+                    Applicable to PRT, TGT, PGT, and all classroom/academic teaching positions.
                 </p>
 
                 <div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 mb-5 flex items-center justify-between gap-4">
@@ -280,7 +280,7 @@
                 </div>
 
                 <p class="text-xs text-slate-600 leading-relaxed mb-4">
-                    Applicable to Receptionist, Accountant, Admission Counsellor, Office/Admin Staff, Hostel Staff, HR, Librarian, IT Support, and similar non-teaching roles.
+                    Applicable to Principal, Vice Principal, Academic Coordinator, Head of Boarding, Receptionist, Accountant, Admission Counsellor, Office/Admin Staff, Hostel Staff, HR, Librarian, IT Support, and similar management &amp; non-teaching roles.
                 </p>
 
                 <div class="bg-amber-50/70 border border-amber-100 rounded-2xl p-4 mb-5 flex items-center justify-between gap-4">

@@ -63,7 +63,7 @@
     <p>No placement/service fee is payable merely for registration, vacancy sharing, application submission, shortlisting or interview participation. The applicable placement/service fee becomes payable only in accordance with the applicable placement record after successful placement/joining and the payment terms stated in this Agreement.</p>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">14. MANAGEMENT / ADMINISTRATIVE / NON-TEACHING SERVICE FEE</h4>
-    <p>For management, administrative or other non-teaching placements, the applicable placement/service fee is 66.67% of one month’s gross salary/remuneration, approximately equivalent to 20 days of monthly remuneration, unless a different fee is expressly confirmed in writing for that placement.</p>
+    <p>For management, leadership (including Principal, Vice Principal, Academic Coordinator, Head of Boarding), administrative or other non-teaching placements, the applicable placement/service fee is 66.67% of one month’s gross salary/remuneration, approximately equivalent to 20 days of monthly remuneration, unless a different fee is expressly confirmed in writing for that placement.</p>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">15. SERVICE-FEE PAYMENT TIMELINE</h4>
     <p>The applicable Service Fee is ordinarily due within 12 hours after the Candidate receives or is credited with the first salary/remuneration payment. The Candidate shall not intentionally conceal, delay or misrepresent receipt of the first salary for the purpose of avoiding or delaying payment.</p>
