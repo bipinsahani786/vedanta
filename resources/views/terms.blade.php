@@ -121,22 +121,22 @@
                 Vedanta Placement Agency offers the following registration plans:
             </p>
 
-            <div class="overflow-x-auto mb-6">
-                <table class="min-w-full border border-gray-300">
+            <div class="overflow-x-auto mb-6 rounded-xl border border-card-border">
+                <table class="min-w-full border-collapse">
                     <thead>
-                        <tr class="bg-primary-dark">
-                            <th class="border px-4 py-2 text-left">Registration Plan</th>
-                            <th class="border px-4 py-2 text-left">Fee</th>
+                        <tr class="bg-card-bg border-b border-card-border">
+                            <th class="border-r border-card-border px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-text-main">Registration Plan</th>
+                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-text-main">Fee</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-card-border">
                         <tr>
-                            <td class="border px-4 py-2">Standard Registration</td>
-                            <td class="border px-4 py-2">₹500</td>
+                            <td class="border-r border-card-border px-4 py-3 text-text-main/90">Standard Registration</td>
+                            <td class="px-4 py-3 font-semibold text-text-main">₹500</td>
                         </tr>
                         <tr>
-                            <td class="border px-4 py-2">Premium Registration</td>
-                            <td class="border px-4 py-2">₹1,000</td>
+                            <td class="border-r border-card-border px-4 py-3 text-text-main/90">Premium Registration</td>
+                            <td class="px-4 py-3 font-semibold text-text-main">₹1,000</td>
                         </tr>
                     </tbody>
                 </table>

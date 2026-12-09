@@ -39,7 +39,7 @@
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">9. PERSONAL SAFETY AND SECURITY</h4>
     <p>The Agency is not a personal security provider, guarantor or insurer for the Candidate. The Candidate should take reasonable precautions concerning personal safety, belongings, documents, travel and conduct. The employer remains responsible for its own workplace, accommodation and employment obligations as required by applicable law. Nothing in this clause excludes a responsibility that cannot lawfully be excluded.</p>
 
-    <h3 class="font-extrabold text-sm text-brand-teal uppercase border-t border-b border-gray-200 py-1.5 mt-6 mb-2 text-center bg-gray-50">REGISTRATION, PLACEMENT FEES &amp; PAYMENT TERMS</h4>
+    <h3 class="agreement-section-banner font-extrabold text-sm text-accent-blue uppercase border-t border-b border-card-border py-2 mt-6 mb-2 text-center bg-accent-blue/10 rounded-lg">REGISTRATION, PLACEMENT FEES &amp; PAYMENT TERMS</h3>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">10. STANDARD REGISTRATION PLAN</h4>
     <p>The Standard Registration Plan requires an initial registration payment of &#8377;500. A further &#8377;500 becomes payable after the interview process is successfully finalized and before the relevant offer letter is issued, subject to the applicable registration record. The Standard Plan is valid for up to 3 job applications/interview processes, as recorded by the Agency.</p>
@@ -104,7 +104,7 @@
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">24. NO EMPLOYMENT GUARANTEE; NO AUTOMATIC FEE WAIVER</h4>
     <p>A recruitment opportunity or selection process may end without employment for reasons outside the Agency’s control. Unless a written placement record provides otherwise, the Candidate’s applicable payment obligations are governed by this Agreement and the relevant placement record. Nothing in this clause creates a guarantee of employment.</p>
 
-    <h3 class="font-extrabold text-sm text-brand-teal uppercase border-t border-b border-gray-200 py-1.5 mt-6 mb-2 text-center bg-gray-50">CANDIDATE OBLIGATIONS, DATA &amp; DIGITAL EXECUTION</h4>
+    <h3 class="agreement-section-banner font-extrabold text-sm text-accent-blue uppercase border-t border-b border-card-border py-2 mt-6 mb-2 text-center bg-accent-blue/10 rounded-lg">CANDIDATE OBLIGATIONS, DATA &amp; DIGITAL EXECUTION</h3>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">25. CANDIDATE INFORMATION AND DOCUMENTS</h4>
     <p>The Candidate shall provide genuine, accurate and complete personal, educational, professional and employment information and authentic supporting documents. This includes CV/resume, educational qualifications, experience details, experience certificates, salary information, identity documents, references, professional certifications and other recruitment-related information reasonably requested.</p>
@@ -163,8 +163,8 @@
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">39. NO ASSIGNMENT BY CANDIDATE</h4>
     <p>The Candidate may not assign or transfer this Agreement or the Candidate’s obligations to another person without the Agency’s written/digital consent. The Agency may use authorized personnel, technology providers or service providers to perform administrative functions, subject to applicable law and confidentiality/data requirements.</p>
 
-    <h3 class="font-extrabold text-sm text-brand-teal uppercase border-t border-b border-gray-200 py-1.5 mt-6 mb-2 text-center bg-gray-50">BREACH, LEGAL FRAMEWORK, DISPUTES &amp; GENERAL PROVISIONS</h4>
-    <p style="text-align: center; font-size: 6.8pt; color: #4b5563; margin-bottom: 3px;">Contractual remedies and governing provisions</p>
+    <h3 class="agreement-section-banner font-extrabold text-sm text-accent-blue uppercase border-t border-b border-card-border py-2 mt-6 mb-2 text-center bg-accent-blue/10 rounded-lg">BREACH, LEGAL FRAMEWORK, DISPUTES &amp; GENERAL PROVISIONS</h3>
+    <p class="text-center text-[11px] text-text-dark/70 mb-2">Contractual remedies and governing provisions</p>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">40. BREACH AND NOTICE PROCESS</h4>
     <p>If the Agency reasonably believes that a contractual amount is due or a material breach has occurred, it may issue a digital reminder or formal notice describing the issue and, where appropriate, provide a reasonable opportunity for clarification or payment. The Candidate may respond through the designated digital communication channel.</p>
@@ -259,8 +259,8 @@
     
 
     
-    <h3 class="font-extrabold text-sm text-brand-teal uppercase border-t border-b border-gray-200 py-1.5 mt-6 mb-2 text-center bg-gray-50">FINAL CANDIDATE DECLARATION &amp; DIGITAL EXECUTION</h4>
-    <p style="text-align: center; font-size: 6.8pt; color: #4b5563; margin-bottom: 4px;">Candidate confirmation and authenticated acceptance</p>
+        <h3 class="agreement-section-banner font-extrabold text-sm text-accent-blue uppercase border-t border-b border-card-border py-2 mt-6 mb-2 text-center bg-accent-blue/10 rounded-lg">FINAL CANDIDATE DECLARATION &amp; DIGITAL EXECUTION</h3>
+    <p class="text-center text-[11px] text-text-dark/70 mb-2">Candidate confirmation and authenticated acceptance</p>
 
     <h4 class="font-bold text-sm text-text-main mt-4 mb-1">66. FINAL CANDIDATE DECLARATION</h4>
     <p>By completing the final online acceptance, the Candidate confirms that the Candidate has had an opportunity to read and understand this Agreement and voluntarily accepts its terms. The Candidate confirms that the Candidate understands the registration fee structure, placement/service fees, payment timing, employer direct invoicing/no-double-recovery arrangement, joining commitment, five-day withdrawal notice, &#8377;5,000 contractual compensation provision, 30-day continuity expectation, non-circumvention obligation, data-processing terms, live photograph/location requirements where applicable, electronic execution and the Agency’s limited recruitment/placement role.</p>
