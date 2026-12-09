@@ -31,6 +31,7 @@ class HomeController extends Controller
         $totalJobs = JobPost::acceptingApplications()->count();
         $totalApplications = \App\Models\JobApplication::count();
         $totalEmployers = \App\Models\User::where('role', 'employer')->count();
+        $totalCandidates = \App\Models\User::where('role', 'candidate')->count();
 
         $featuredSchools = collect();
         if ($totalJobs > 0 && $clients->isNotEmpty()) {
@@ -69,7 +70,7 @@ class HomeController extends Controller
                 ->values();
         }
 
-        return view('welcome', compact('recentJobs', 'categories', 'services', 'testimonials', 'clients', 'featuredSchools', 'totalJobs', 'totalApplications', 'totalEmployers'));
+        return view('welcome', compact('recentJobs', 'categories', 'services', 'testimonials', 'clients', 'featuredSchools', 'totalJobs', 'totalApplications', 'totalEmployers', 'totalCandidates'));
     }
     public function categoryJobs($id)
     {

@@ -93,6 +93,9 @@ Route::get('/refund', function () {
 Route::get('/pricing', function () {
     return view('pricing');
 })->name('pricing');
+Route::get('/pay/{plan}', [\App\Http\Controllers\DirectCheckoutController::class, 'landing'])
+    ->whereIn('plan', ['standard', 'premium'])
+    ->name('pricing.direct-link');
 Route::post('/pricing/direct-checkout', [\App\Http\Controllers\DirectCheckoutController::class, 'initiate'])->name('pricing.direct-checkout');
 Route::get('/cookie', function () {
     return view('cookie');
@@ -678,6 +681,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/users/{id}/impersonate', [UserController::class, 'impersonate'])->name('users.impersonate');
+
+    // Admin Own Password Change
+    Route::get('/account/password', [UserController::class, 'showChangePassword'])->name('account.password');
+    Route::post('/account/password', [UserController::class, 'updateOwnPassword'])->name('account.password.update');
 
     // Notification Management
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

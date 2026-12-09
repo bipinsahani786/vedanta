@@ -115,6 +115,18 @@
                         <i class="fas fa-arrow-right text-xs"></i>
                     </button>
                 @endif
+
+                <div class="mt-3 flex items-center justify-between gap-2">
+                    <button type="button" onclick="copyPlanPayLink('standard', this)"
+                            class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        <i class="fas fa-link text-[#129aef]"></i>
+                        <span>Copy ₹500 Pay Link</span>
+                    </button>
+                    <a href="https://wa.me/?text={{ urlencode('Pay ₹500 directly for Vedanta Standard Registration Plan: ' . route('pricing.direct-link', 'standard')) }}" target="_blank"
+                       class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <i class="fab fa-whatsapp"></i> Share
+                    </a>
+                </div>
             </div>
 
             <!-- Premium Plan Card -->
@@ -206,6 +218,18 @@
                         <i class="fas fa-arrow-right text-xs"></i>
                     </button>
                 @endif
+
+                <div class="mt-3 flex items-center justify-between gap-2">
+                    <button type="button" onclick="copyPlanPayLink('premium', this)"
+                            class="flex-1 py-2 px-3 rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        <i class="fas fa-link text-[#ffb800]"></i>
+                        <span>Copy ₹1,000 Pay Link</span>
+                    </button>
+                    <a href="https://wa.me/?text={{ urlencode('Pay ₹1,000 directly for Vedanta Premium Registration Plan: ' . route('pricing.direct-link', 'premium')) }}" target="_blank"
+                       class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <i class="fab fa-whatsapp"></i> Share
+                    </a>
+                </div>
             </div>
         </div>
 
@@ -659,9 +683,33 @@
         document.getElementById('directCheckoutModal').classList.add('hidden');
     }
 
-    @if(old('plan_type') && ($errors->any() || session('error')))
+    const directPayLinks = {
+        standard: @json(route('pricing.direct-link', 'standard')),
+        premium: @json(route('pricing.direct-link', 'premium')),
+    };
+
+    function copyPlanPayLink(plan, btn) {
+        const url = directPayLinks[plan] || directPayLinks.standard;
+        const label = btn ? btn.querySelector('span') : null;
+        const prev = label ? label.textContent : '';
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(() => {
+                if (label) {
+                    label.textContent = 'Copied!';
+                    setTimeout(() => { label.textContent = prev; }, 1600);
+                }
+            });
+        } else {
+            window.prompt('Copy direct payment link:', url);
+        }
+    }
+
+    @php
+        $resolvedAutoOpenPlan = $autoOpenPlan ?? (in_array(request('pay'), ['standard', 'premium'], true) ? request('pay') : old('plan_type'));
+    @endphp
+    @if(!empty($resolvedAutoOpenPlan) && !$isCandidate)
     document.addEventListener('DOMContentLoaded', function () {
-        openDirectCheckoutModal(@json(old('plan_type')));
+        openDirectCheckoutModal(@json($resolvedAutoOpenPlan));
     });
     @endif
 </script>

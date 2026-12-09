@@ -1216,6 +1216,11 @@
         });
 
         // ---- Role Toggle ----
+        @php
+            $appLiveJobsCount = \Illuminate\Support\Facades\Cache::remember('public_live_jobs_count', 300, fn () => \App\Models\JobPost::acceptingApplications()->count());
+            $appUsersCount = \Illuminate\Support\Facades\Cache::remember('public_registered_users_count', 300, fn () => \App\Models\User::whereIn('role', ['candidate', 'employer'])->count());
+            $appSchoolsCount = \Illuminate\Support\Facades\Cache::remember('public_partner_schools_count', 300, fn () => \App\Models\User::where('role', 'employer')->count());
+        @endphp
         const contentData = {
             seeker: {
                 title: "Get placed in top<br>schools across...",
@@ -1223,12 +1228,12 @@
                 ctaText: "Job Seeker",
                 ctaLink: "{{ route('candidate.register') }}",
                 imgUrl: "images/2.jpeg",
-                fc1Title: "20K +",
-                fc1Desc: "Job Vacancy",
+                fc1Title: "{{ number_format($appLiveJobsCount) }}",
+                fc1Desc: "Live Openings",
                 fc1Icon: "fa-briefcase",
                 fc1Color: "bg-accent-yellow",
-                fc2Title: "1+ Million",
-                fc2Desc: "Trusted User",
+                fc2Title: "{{ number_format($appUsersCount) }}+",
+                fc2Desc: "Registered Users",
                 fc2HTML: `
                     <img src="https://i.pravatar.cc/100?img=11" alt="User" class="w-7 h-7 rounded-full border-2 border-white first:ml-0">
                     <img src="https://i.pravatar.cc/100?img=32" alt="User" class="w-7 h-7 rounded-full border-2 border-white -ml-2">
@@ -1243,7 +1248,7 @@
                 ctaText: "Employer",
                 ctaLink: "{{ route('employer.register') }}",
                 imgUrl: "images/women.jpg",
-                fc1Title: "500+",
+                fc1Title: "{{ number_format($appSchoolsCount) }}+",
                 fc1Desc: "Partner Schools",
                 fc1Icon: "fa-building",
                 fc1Color: "bg-accent-blue",
