@@ -15,6 +15,11 @@
     .standalone-terms .text-brand-teal {
         color: #0b6e87 !important;
     }
+    .standalone-terms .agreement-section-banner {
+        background-color: #f1f5f9 !important;
+        color: #0b6e87 !important;
+        border-color: #cbd5e1 !important;
+    }
     .standalone-terms h3,
     .standalone-terms h4 {
         color: #031b4e !important;

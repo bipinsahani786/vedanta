@@ -126,8 +126,11 @@
         .text-brand-teal {
             color: #0b6e87 !important;
         }
-        .bg-gray-50 {
+        .bg-gray-50,
+        .agreement-section-banner {
             background-color: #f3f4f6 !important;
+            color: #0b6e87 !important;
+            border-color: #d1d5db !important;
         }
         .font-bold,
         .font-extrabold {
