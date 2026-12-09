@@ -152,6 +152,93 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(CrmFollowUp::class, 'candidate_id')->where('status', 'open');
     }
 
+    public function serviceChargeInvoices()
+    {
+        return $this->hasMany(ServiceChargeInvoice::class, 'candidate_id');
+    }
+
+    public function scopeWithPendingPlanDues($query)
+    {
+        return $query->where(function ($pq) {
+            $pq->whereHas('serviceChargeInvoices', fn ($iq) => $iq->unpaid()->planBalanceOnly())
+                ->orWhereHas('profile', function ($pr) {
+                    $pr->where('is_fee_paid', false)
+                        ->where('plan_type', 'standard')
+                        ->where(function ($f) {
+                            $f->where('initial_fee_paid', true)
+                                ->orWhere('paid_amount', '>=', 500)
+                                ->orWhere('pending_amount', '>', 0);
+                        });
+                })
+                ->orWhere(function ($legacy) {
+                    $legacy->whereHas('profile', fn ($pr) => $pr->where('is_fee_paid', false)->where('pending_amount', '>', 0))
+                        ->whereDoesntHave('serviceChargeInvoices', fn ($iq) => $iq->unpaid()->serviceChargeOnly());
+                });
+        });
+    }
+
+    public function scopeWithPendingServiceChargeDues($query)
+    {
+        return $query->where(function ($sq) {
+            $sq->whereHas('serviceChargeInvoices', fn ($iq) => $iq->unpaid()->serviceChargeOnly())
+                ->orWhereHas('profile', fn ($pr) => $pr->where('is_fee_paid', true)->where('pending_amount', '>', 0));
+        });
+    }
+
+    public function scopeWithAnyPendingDues($query)
+    {
+        return $query->where(function ($dq) {
+            $dq->withPendingPlanDues()
+                ->orWhere(fn ($sub) => $sub->withPendingServiceChargeDues());
+        });
+    }
+
+    /**
+     * Separate remaining plan balance dues from placement service charge invoice dues.
+     *
+     * @return array{plan_due: float, service_charge_due: float, total_due: float}
+     */
+    public function duesBreakdown(): array
+    {
+        $profile = $this->profile;
+        $unpaidInvoices = $this->relationLoaded('serviceChargeInvoices')
+            ? $this->serviceChargeInvoices->whereIn('status', ['pending', 'overdue'])
+            : $this->serviceChargeInvoices()->unpaid()->get();
+
+        $planBalanceInvoices = $unpaidInvoices->filter(
+            fn ($inv) => $inv->description === ServiceChargeInvoice::PLAN_BALANCE_DESCRIPTION
+        );
+        $serviceChargeInvoices = $unpaidInvoices->reject(
+            fn ($inv) => $inv->description === ServiceChargeInvoice::PLAN_BALANCE_DESCRIPTION
+        );
+
+        $serviceChargeDue = (float) $serviceChargeInvoices->sum(fn ($inv) => $inv->net_amount);
+
+        $planDue = 0.0;
+        if ($planBalanceInvoices->isNotEmpty()) {
+            $planDue = (float) $planBalanceInvoices->sum(fn ($inv) => $inv->net_amount);
+        } elseif ($profile && ! $profile->is_fee_paid) {
+            if ($profile->plan_type === 'standard' && ($profile->initial_fee_paid || ($profile->paid_amount ?? 0) >= 500 || ($profile->pending_amount ?? 0) > 0)) {
+                $planDue = (float) max(0, 500 - max(0, (float) ($profile->paid_amount ?? 0) - 500));
+                if ($planDue <= 0 && ($profile->pending_amount ?? 0) > $serviceChargeDue) {
+                    $planDue = (float) ($profile->pending_amount - $serviceChargeDue);
+                }
+            } elseif (($profile->pending_amount ?? 0) > $serviceChargeDue) {
+                $planDue = (float) ($profile->pending_amount - $serviceChargeDue);
+            }
+        }
+
+        if ($serviceChargeDue <= 0 && $profile && $profile->is_fee_paid && ($profile->pending_amount ?? 0) > 0) {
+            $serviceChargeDue = (float) $profile->pending_amount;
+        }
+
+        return [
+            'plan_due' => round($planDue, 2),
+            'service_charge_due' => round($serviceChargeDue, 2),
+            'total_due' => round($planDue + $serviceChargeDue, 2),
+        ];
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

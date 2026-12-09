@@ -109,15 +109,43 @@
                             </p>
                         </div>
 
-                        @if($agreement->signature_type === 'draw' && !empty($agreement->signature_data))
-                            <div class="inline-block bg-white border border-emerald-200 rounded-xl px-6 py-3">
-                                <img src="{{ $agreement->signature_data }}" alt="Submitted Signature" class="max-h-20 mx-auto">
-                            </div>
-                        @elseif(!empty($agreement->signature_data))
-                            <div class="inline-block bg-white border border-emerald-200 rounded-xl px-6 py-3 font-serif italic text-xl font-bold text-slate-900">
-                                {{ $agreement->signature_data }}
-                            </div>
-                        @endif
+                        <div class="flex flex-wrap items-center justify-center gap-4">
+                            @if($agreement->signature_type === 'draw' && !empty($agreement->signature_data))
+                                <div class="inline-block bg-white border border-emerald-200 rounded-xl px-6 py-3">
+                                    <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1">Digital Signature</span>
+                                    <img src="{{ $agreement->signature_data }}" alt="Submitted Signature" class="max-h-20 mx-auto">
+                                </div>
+                            @elseif($agreement->signature_type === 'upload' && !empty($agreement->signature_data))
+                                <div class="inline-block bg-white border border-emerald-200 rounded-xl px-6 py-3">
+                                    <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1">Uploaded Signature</span>
+                                    <img src="{{ \Illuminate\Support\Facades\Storage::url($agreement->signature_data) }}" alt="Submitted Signature" class="max-h-20 mx-auto">
+                                </div>
+                            @elseif(!empty($agreement->signature_data))
+                                <div class="inline-block bg-white border border-emerald-200 rounded-xl px-6 py-3 font-serif italic text-xl font-bold text-slate-900">
+                                    {{ $agreement->signature_data }}
+                                </div>
+                            @endif
+
+                            @if(!empty($agreement->live_photo_path))
+                                <div class="inline-block bg-white border border-emerald-200 rounded-xl p-2.5">
+                                    <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1">Live Photo</span>
+                                    <img src="{{ \Illuminate\Support\Facades\Storage::url($agreement->live_photo_path) }}" alt="Live Verification Photo" class="h-20 w-24 object-cover rounded-lg mx-auto border border-slate-200">
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-emerald-900">
+                            @if($agreement->signer_ip)
+                                <span class="px-3 py-1 rounded-full bg-white border border-emerald-200 font-semibold">
+                                    <i class="fas fa-network-wired text-emerald-600 mr-1"></i> IP: {{ $agreement->signer_ip }}
+                                </span>
+                            @endif
+                            @if($agreement->latitude !== null && $agreement->longitude !== null)
+                                <span class="px-3 py-1 rounded-full bg-white border border-emerald-200 font-semibold">
+                                    <i class="fas fa-map-marker-alt text-emerald-600 mr-1"></i> GPS: {{ number_format((float) $agreement->latitude, 5) }}, {{ number_format((float) $agreement->longitude, 5) }}
+                                </span>
+                            @endif
+                        </div>
 
                         <div>
                             <a href="{{ route('standalone-agreement.download', ['token' => $agreement->token]) }}"
@@ -166,9 +194,14 @@
                             </div>
                         </div>
 
-                        <form id="standalone-sign-form" method="POST" action="{{ route('standalone-agreement.submit', ['token' => $agreement->token]) }}" class="space-y-5 border-t border-slate-200 pt-6">
+                        <form id="standalone-sign-form" method="POST" action="{{ route('standalone-agreement.submit', ['token' => $agreement->token]) }}" enctype="multipart/form-data" class="space-y-6 border-t border-slate-200 pt-6">
                             @csrf
-                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">2. Signatory Details &amp; Digital Signature</h2>
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">2. Signatory Details, Live Verification &amp; Digital Signature</h2>
+
+                            <div id="client-validation-alert" class="hidden p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium flex items-center gap-2.5">
+                                <i class="fas fa-exclamation-triangle text-rose-600"></i>
+                                <span id="client-validation-msg"></span>
+                            </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
@@ -200,6 +233,96 @@
                                 </div>
                             </div>
 
+                            <!-- Identity Verification: Live Camera & Location -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <!-- Live Camera Photo -->
+                                <div class="border border-slate-200 rounded-2xl p-4 sm:p-5 bg-slate-50/70 space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                            <i class="fas fa-camera text-[#0b6e87]"></i>
+                                            <span>Live Camera Photo <span class="text-red-500">*</span></span>
+                                        </h3>
+                                        <span id="camera-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {{ old('live_photo') ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
+                                            {{ old('live_photo') ? 'Captured' : 'Required' }}
+                                        </span>
+                                    </div>
+
+                                    <input type="hidden" name="live_photo" id="live_photo_input" value="{{ old('live_photo') }}">
+
+                                    <div id="camera-preview-box" class="w-full aspect-video bg-slate-900 rounded-xl overflow-hidden relative border border-slate-300 {{ old('live_photo') ? 'hidden' : '' }}">
+                                        <video id="standaloneCameraFeed" class="w-full h-full object-cover" autoplay playsinline muted></video>
+                                        <div id="camera-start-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/80 text-white p-4 text-center gap-3">
+                                            <i class="fas fa-video text-2xl text-blue-300"></i>
+                                            <p class="text-xs text-slate-200 max-w-xs">Allow camera access to capture your live verification selfie.</p>
+                                            <button type="button" id="start-camera-btn"
+                                                    class="bg-[#031b4e] hover:bg-blue-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer inline-flex items-center gap-2">
+                                                <i class="fas fa-camera"></i> Start Camera
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div id="captured-photo-box" class="w-full aspect-video bg-slate-100 rounded-xl overflow-hidden relative border border-emerald-300 {{ old('live_photo') ? '' : 'hidden' }}">
+                                        <img id="captured-photo-img" src="{{ old('live_photo') }}" alt="Live Photo Preview" class="w-full h-full object-cover">
+                                        <button type="button" id="retake-photo-btn"
+                                                class="absolute top-2 right-2 bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow cursor-pointer inline-flex items-center gap-1.5">
+                                            <i class="fas fa-redo"></i> Retake
+                                        </button>
+                                    </div>
+
+                                    <div id="capture-btn-wrap" class="hidden flex justify-center">
+                                        <button type="button" id="capture-photo-btn"
+                                                class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer inline-flex items-center gap-2">
+                                            <i class="fas fa-camera"></i> Capture Photo
+                                        </button>
+                                    </div>
+                                    <p id="camera-error-text" class="hidden text-xs text-rose-600 font-medium text-center"></p>
+                                </div>
+
+                                <!-- Live Location & Audit Info -->
+                                <div class="flex flex-col gap-4">
+                                    <div class="border border-slate-200 rounded-2xl p-4 sm:p-5 bg-slate-50/70 space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                                <i class="fas fa-map-marker-alt text-[#0b6e87]"></i>
+                                                <span>Live Location (GPS) <span class="text-red-500">*</span></span>
+                                            </h3>
+                                            <button type="button" id="retry-location-btn"
+                                                    class="px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                                                <i class="fas fa-sync-alt mr-1"></i> Detect / Retry
+                                            </button>
+                                        </div>
+
+                                        <input type="hidden" name="latitude" id="latitude_input" value="{{ old('latitude') }}">
+                                        <input type="hidden" name="longitude" id="longitude_input" value="{{ old('longitude') }}">
+
+                                        <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl p-3.5">
+                                            <div id="location-status-icon" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 {{ old('latitude') && old('longitude') ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600' }}">
+                                                <i class="fas {{ old('latitude') && old('longitude') ? 'fa-check' : 'fa-map-marker-alt' }}"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <p id="location-status-title" class="text-sm font-bold text-slate-800">
+                                                    {{ old('latitude') && old('longitude') ? 'Location Captured' : 'Detecting Location...' }}
+                                                </p>
+                                                <p id="location-coords-text" class="text-xs text-slate-500 font-mono truncate">
+                                                    {{ old('latitude') && old('longitude') ? number_format((float) old('latitude'), 5) . ', ' . number_format((float) old('longitude'), 5) : 'Please allow browser location permission' }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <p id="location-error-text" class="hidden text-xs text-rose-600 font-medium"></p>
+                                    </div>
+
+                                    <div class="border border-slate-200 rounded-2xl p-4 sm:p-5 bg-slate-50/70 space-y-2">
+                                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                            <i class="fas fa-shield-alt text-emerald-600"></i>
+                                            <span>Automatic Security Audit Trail</span>
+                                        </h3>
+                                        <p class="text-xs text-slate-600 leading-relaxed">
+                                            Upon submission, your <strong>Live Photo</strong>, <strong>GPS Coordinates</strong>, <strong>IP Address</strong>, <strong>Device / Browser Info</strong>, and <strong>IST Timestamp</strong> are permanently recorded on the signed PDF agreement.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Signature Mode Switcher -->
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
@@ -208,12 +331,16 @@
                                     </label>
                                     <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
                                         <button type="button" id="tab-draw-btn"
-                                                class="px-3.5 py-1.5 rounded-lg bg-white text-[#031b4e] shadow-sm transition-all">
-                                            <i class="fas fa-pen-nib mr-1"></i> Draw Signature
+                                                class="px-3.5 py-1.5 rounded-lg bg-white text-[#031b4e] shadow-sm transition-all cursor-pointer">
+                                            <i class="fas fa-pen-nib mr-1"></i> Draw
                                         </button>
                                         <button type="button" id="tab-type-btn"
-                                                class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
-                                            <i class="fas fa-keyboard mr-1"></i> Type Signature
+                                                class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                            <i class="fas fa-keyboard mr-1"></i> Type
+                                        </button>
+                                        <button type="button" id="tab-upload-btn"
+                                                class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                            <i class="fas fa-upload mr-1"></i> Upload
                                         </button>
                                     </div>
                                 </div>
@@ -232,7 +359,7 @@
                                             <i class="fas fa-pen mr-1"></i> Sign inside the white box using your mouse, trackpad, or finger.
                                         </span>
                                         <button type="button" id="clear-sig-btn"
-                                                class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                                                class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
                                             <i class="fas fa-eraser mr-1"></i> Clear
                                         </button>
                                     </div>
@@ -249,6 +376,18 @@
                                             {{ old('typed_signature', $agreement->recipient_name) ?: 'Your Signature' }}
                                         </div>
                                     </div>
+                                </div>
+
+                                <div id="upload-panel" class="hidden space-y-2">
+                                    <label for="signature_file_input"
+                                           class="w-full min-h-[140px] flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer p-4 relative overflow-hidden">
+                                        <div id="upload-sig-placeholder" class="flex flex-col items-center justify-center text-center">
+                                            <i class="fas fa-cloud-upload-alt text-2xl text-[#031b4e] mb-2"></i>
+                                            <span class="text-xs font-bold text-slate-700">Click to upload signature image (PNG / JPG, max 2MB)</span>
+                                        </div>
+                                        <img id="upload-sig-preview" src="" alt="Uploaded Signature Preview" class="hidden max-h-32 object-contain bg-white rounded-lg p-1">
+                                        <input type="file" id="signature_file_input" name="signature_file" accept="image/png,image/jpeg,image/jpg" class="hidden">
+                                    </label>
                                 </div>
                             </div>
 
@@ -291,52 +430,224 @@ document.addEventListener('DOMContentLoaded', function () {
     const drawnInput = document.getElementById('drawn_signature_input');
     const tabDrawBtn = document.getElementById('tab-draw-btn');
     const tabTypeBtn = document.getElementById('tab-type-btn');
+    const tabUploadBtn = document.getElementById('tab-upload-btn');
     const drawPanel = document.getElementById('draw-panel');
     const typePanel = document.getElementById('type-panel');
+    const uploadPanel = document.getElementById('upload-panel');
     const clearBtn = document.getElementById('clear-sig-btn');
     const statusText = document.getElementById('sig-status-text');
     const typedInput = document.getElementById('typed_signature');
     const typedPreview = document.getElementById('typed-preview');
     const signerNameInput = document.getElementById('signer_name');
+    const sigFileInput = document.getElementById('signature_file_input');
+    const uploadSigPlaceholder = document.getElementById('upload-sig-placeholder');
+    const uploadSigPreview = document.getElementById('upload-sig-preview');
+
+    const alertBox = document.getElementById('client-validation-alert');
+    const alertMsg = document.getElementById('client-validation-msg');
+
+    // Camera elements
+    const videoEl = document.getElementById('standaloneCameraFeed');
+    const cameraPreviewBox = document.getElementById('camera-preview-box');
+    const cameraStartOverlay = document.getElementById('camera-start-overlay');
+    const startCameraBtn = document.getElementById('start-camera-btn');
+    const captureBtnWrap = document.getElementById('capture-btn-wrap');
+    const capturePhotoBtn = document.getElementById('capture-photo-btn');
+    const capturedPhotoBox = document.getElementById('captured-photo-box');
+    const capturedPhotoImg = document.getElementById('captured-photo-img');
+    const retakePhotoBtn = document.getElementById('retake-photo-btn');
+    const livePhotoInput = document.getElementById('live_photo_input');
+    const cameraBadge = document.getElementById('camera-badge');
+    const cameraErrorText = document.getElementById('camera-error-text');
+    let cameraStream = null;
+
+    // Location elements
+    const latInput = document.getElementById('latitude_input');
+    const lngInput = document.getElementById('longitude_input');
+    const locIcon = document.getElementById('location-status-icon');
+    const locTitle = document.getElementById('location-status-title');
+    const locCoordsText = document.getElementById('location-coords-text');
+    const locErrorText = document.getElementById('location-error-text');
+    const retryLocBtn = document.getElementById('retry-location-btn');
 
     let drawing = false;
-    let hasStroke = false;
+    let hasStroke = Boolean(drawnInput.value);
 
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#0f172a';
 
-    function setMode(mode) {
-        sigTypeInput.value = mode;
-        if (mode === 'type') {
-            drawPanel.classList.add('hidden');
-            typePanel.classList.remove('hidden');
-            tabTypeBtn.classList.add('bg-white', 'text-[#031b4e]', 'shadow-sm');
-            tabTypeBtn.classList.remove('text-slate-600');
-            tabDrawBtn.classList.remove('bg-white', 'text-[#031b4e]', 'shadow-sm');
-            tabDrawBtn.classList.add('text-slate-600');
-            if (!typedInput.value.trim() && signerNameInput.value.trim()) {
-                typedInput.value = signerNameInput.value.trim();
-                typedPreview.textContent = typedInput.value;
-            }
-        } else {
-            typePanel.classList.add('hidden');
-            drawPanel.classList.remove('hidden');
-            tabDrawBtn.classList.add('bg-white', 'text-[#031b4e]', 'shadow-sm');
-            tabDrawBtn.classList.remove('text-slate-600');
-            tabTypeBtn.classList.remove('bg-white', 'text-[#031b4e]', 'shadow-sm');
-            tabTypeBtn.classList.add('text-slate-600');
+    function showClientError(msg) {
+        alertMsg.textContent = msg;
+        alertBox.classList.remove('hidden');
+        alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideClientError() {
+        alertBox.classList.add('hidden');
+    }
+
+    // --- Live Camera Logic ---
+    function stopCameraStream() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(function (track) { track.stop(); });
+            cameraStream = null;
         }
     }
 
-    setMode(sigTypeInput.value === 'type' ? 'type' : 'draw');
+    function startCamera() {
+        cameraErrorText.classList.add('hidden');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            cameraErrorText.textContent = 'Camera is not supported in this browser.';
+            cameraErrorText.classList.remove('hidden');
+            return;
+        }
+
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+            .then(function (stream) {
+                cameraStream = stream;
+                videoEl.srcObject = stream;
+                videoEl.play();
+                cameraStartOverlay.classList.add('hidden');
+                captureBtnWrap.classList.remove('hidden');
+            })
+            .catch(function () {
+                cameraErrorText.textContent = 'Unable to access camera. Please allow camera permission in your browser.';
+                cameraErrorText.classList.remove('hidden');
+            });
+    }
+
+    startCameraBtn.addEventListener('click', startCamera);
+
+    capturePhotoBtn.addEventListener('click', function () {
+        if (!videoEl.srcObject) return;
+        const snapCanvas = document.createElement('canvas');
+        snapCanvas.width = videoEl.videoWidth || 640;
+        snapCanvas.height = videoEl.videoHeight || 480;
+        snapCanvas.getContext('2d').drawImage(videoEl, 0, 0, snapCanvas.width, snapCanvas.height);
+        const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.85);
+        livePhotoInput.value = dataUrl;
+        capturedPhotoImg.src = dataUrl;
+        cameraPreviewBox.classList.add('hidden');
+        captureBtnWrap.classList.add('hidden');
+        capturedPhotoBox.classList.remove('hidden');
+        cameraBadge.textContent = 'Captured';
+        cameraBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        hideClientError();
+        stopCameraStream();
+    });
+
+    retakePhotoBtn.addEventListener('click', function () {
+        livePhotoInput.value = '';
+        capturedPhotoImg.src = '';
+        capturedPhotoBox.classList.add('hidden');
+        cameraPreviewBox.classList.remove('hidden');
+        cameraStartOverlay.classList.remove('hidden');
+        cameraBadge.textContent = 'Required';
+        cameraBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700';
+        startCamera();
+    });
+
+    window.addEventListener('beforeunload', stopCameraStream);
+
+    // --- Live Location Logic ---
+    function fetchLocation() {
+        locErrorText.classList.add('hidden');
+        if (!navigator.geolocation) {
+            locIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-rose-100 text-rose-600';
+            locIcon.innerHTML = '<i class="fas fa-times"></i>';
+            locTitle.textContent = 'Location Unsupported';
+            locErrorText.textContent = 'Geolocation is not supported by this browser.';
+            locErrorText.classList.remove('hidden');
+            return;
+        }
+
+        locTitle.textContent = 'Detecting Location...';
+        navigator.geolocation.getCurrentPosition(
+            function (pos) {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                latInput.value = lat;
+                lngInput.value = lng;
+                locIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-600';
+                locIcon.innerHTML = '<i class="fas fa-check"></i>';
+                locTitle.textContent = 'Location Captured';
+                locCoordsText.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+                hideClientError();
+            },
+            function () {
+                locIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-rose-100 text-rose-600';
+                locIcon.innerHTML = '<i class="fas fa-times"></i>';
+                locTitle.textContent = 'Location Required';
+                locCoordsText.textContent = 'Permission denied or unavailable';
+                locErrorText.textContent = 'Unable to fetch location. Please allow browser location access and click Detect / Retry.';
+                locErrorText.classList.remove('hidden');
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+    }
+
+    retryLocBtn.addEventListener('click', fetchLocation);
+    if (!latInput.value || !lngInput.value) {
+        fetchLocation();
+    }
+
+    // --- Signature Tabs ---
+    function setMode(mode) {
+        sigTypeInput.value = mode;
+        const buttons = [
+            { el: tabDrawBtn, key: 'draw' },
+            { el: tabTypeBtn, key: 'type' },
+            { el: tabUploadBtn, key: 'upload' }
+        ];
+        buttons.forEach(function (item) {
+            if (item.key === mode) {
+                item.el.classList.add('bg-white', 'text-[#031b4e]', 'shadow-sm');
+                item.el.classList.remove('text-slate-600');
+            } else {
+                item.el.classList.remove('bg-white', 'text-[#031b4e]', 'shadow-sm');
+                item.el.classList.add('text-slate-600');
+            }
+        });
+
+        drawPanel.classList.toggle('hidden', mode !== 'draw');
+        typePanel.classList.toggle('hidden', mode !== 'type');
+        uploadPanel.classList.toggle('hidden', mode !== 'upload');
+
+        if (mode === 'type' && !typedInput.value.trim() && signerNameInput.value.trim()) {
+            typedInput.value = signerNameInput.value.trim();
+            typedPreview.textContent = typedInput.value;
+        }
+    }
+
+    const initialMode = ['draw', 'type', 'upload'].includes(sigTypeInput.value) ? sigTypeInput.value : 'draw';
+    setMode(initialMode);
 
     tabDrawBtn.addEventListener('click', function () { setMode('draw'); });
     tabTypeBtn.addEventListener('click', function () { setMode('type'); });
+    tabUploadBtn.addEventListener('click', function () { setMode('upload'); });
 
     typedInput.addEventListener('input', function () {
         typedPreview.textContent = typedInput.value.trim() || 'Your Signature';
+    });
+
+    sigFileInput.addEventListener('change', function () {
+        const file = sigFileInput.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            showClientError('Signature image size must be less than 2MB.');
+            sigFileInput.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+            uploadSigPreview.src = ev.target.result;
+            uploadSigPreview.classList.remove('hidden');
+            uploadSigPlaceholder.classList.add('hidden');
+            hideClientError();
+        };
+        reader.readAsDataURL(file);
     });
 
     function getCanvasPos(e) {
@@ -399,16 +710,37 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     form.addEventListener('submit', function (e) {
+        hideClientError();
+
+        if (!livePhotoInput.value.trim()) {
+            e.preventDefault();
+            showClientError('Please capture your live camera photo before submitting.');
+            return;
+        }
+
+        if (!latInput.value.trim() || !lngInput.value.trim()) {
+            e.preventDefault();
+            showClientError('Please allow and capture your live GPS location before submitting.');
+            fetchLocation();
+            return;
+        }
+
         if (sigTypeInput.value === 'draw') {
             if (!hasStroke) {
                 e.preventDefault();
-                alert('Please draw your signature in the signature box (or switch to Type Signature).');
+                showClientError('Please draw your signature in the signature box (or switch to Type / Upload).');
                 return;
             }
             drawnInput.value = canvas.toDataURL('image/png');
+        } else if (sigTypeInput.value === 'upload') {
+            if (!sigFileInput.files || sigFileInput.files.length === 0) {
+                e.preventDefault();
+                showClientError('Please upload your signature image.');
+                return;
+            }
         } else if (!typedInput.value.trim()) {
             e.preventDefault();
-            alert('Please type your signature name.');
+            showClientError('Please type your signature name.');
             typedInput.focus();
         }
     });

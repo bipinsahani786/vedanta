@@ -9,6 +9,8 @@ class ServiceChargeInvoice extends Model
 {
     use HasFactory;
 
+    public const PLAN_BALANCE_DESCRIPTION = 'Standard Plan Remaining Placement Balance';
+
     protected $guarded = [];
 
     protected $casts = [
@@ -18,6 +20,24 @@ class ServiceChargeInvoice extends Model
         'discount_amount' => 'decimal:2',
         'due_date' => 'date',
     ];
+
+    public function scopeUnpaid($query)
+    {
+        return $query->whereIn('status', ['pending', 'overdue']);
+    }
+
+    public function scopePlanBalanceOnly($query)
+    {
+        return $query->where('description', self::PLAN_BALANCE_DESCRIPTION);
+    }
+
+    public function scopeServiceChargeOnly($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('description')
+                ->orWhere('description', '!=', self::PLAN_BALANCE_DESCRIPTION);
+        });
+    }
 
     public function candidate()
     {

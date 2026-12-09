@@ -90,7 +90,7 @@ class SharedFileController extends Controller
                 'profile_category' => $p?->category?->name ?? 'General',
                 'subject' => $p?->subject?->name ?? 'General',
                 'is_verified' => (bool) ($p?->is_verified ?? false),
-                'photo_url' => $hasPhoto ? route('shared-file.photo', ['token' => $sharingFile->share_token, 'candidate' => $cand->id]) : null,
+                'photo_url' => $hasPhoto ? route('shared-file.photo', ['token' => $sharingFile->share_token, 'candidate' => $cand->id], false) : null,
                 'qualifications' => $sharingFile->allow_qualifications
                     ? (! empty($qualParts) ? implode(' · ', $qualParts) : 'Not Provided')
                     : null,
@@ -109,7 +109,7 @@ class SharedFileController extends Controller
                 'email' => $sharingFile->allow_contact ? $cand->email : null,
                 'phone' => $sharingFile->allow_contact ? $cand->phone : null,
                 'can_view_cv' => $hasCv,
-                'cv_url' => $hasCv ? route('shared-file.cv', ['token' => $sharingFile->share_token, 'candidate' => $cand->id]) : null,
+                'cv_url' => $hasCv ? route('shared-file.cv', ['token' => $sharingFile->share_token, 'candidate' => $cand->id], false) : null,
                 'cv_ext' => $cvExt,
                 'admin_note' => $entry->admin_note,
             ];
@@ -178,6 +178,11 @@ class SharedFileController extends Controller
         abort_if($path === '' || ! Storage::disk('public')->exists($path), 404, 'CV file not found.');
 
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'pdf');
+
+        if ($ext === 'docx' && $request->boolean('html_preview')) {
+            return $this->renderDocxReadOnlyHtml($path, $candidateUser->name);
+        }
+
         $mime = match ($ext) {
             'pdf' => 'application/pdf',
             'png' => 'image/png',
@@ -235,5 +240,68 @@ class SharedFileController extends Controller
         $sessionDigest = (string) $request->session()->get("shared_file_unlocked:{$sharingFile->id}", '');
 
         return $sessionDigest !== '' && hash_equals($sharingFile->unlockSessionDigest(), $sessionDigest);
+    }
+
+    private function renderDocxReadOnlyHtml(string $storagePath, string $candidateName): Response
+    {
+        $paragraphs = [];
+        $fullPath = Storage::disk('public')->path($storagePath);
+
+        if (class_exists(\ZipArchive::class) && is_file($fullPath)) {
+            $zip = new \ZipArchive();
+            if ($zip->open($fullPath) === true) {
+                $xml = $zip->getFromName('word/document.xml');
+                $zip->close();
+
+                if (is_string($xml) && $xml !== '') {
+                    $dom = new \DOMDocument();
+                    if (@$dom->loadXML($xml)) {
+                        $pNodes = $dom->getElementsByTagName('p');
+                        foreach ($pNodes as $pNode) {
+                            $text = trim(preg_replace('/\s+/u', ' ', (string) $pNode->textContent));
+                            if ($text !== '') {
+                                $paragraphs[] = $text;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $safeName = e($candidateName);
+        $bodyHtml = '';
+        if ($paragraphs !== []) {
+            foreach ($paragraphs as $line) {
+                $bodyHtml .= '<p>' . e($line) . '</p>';
+            }
+        } else {
+            $bodyHtml = '<p style="color:#64748b;">Preview text could not be extracted from this Word file. Please ask the administrator to upload a PDF copy for full visual formatting.</p>';
+        }
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 28px 32px; line-height: 1.6; user-select: none; -webkit-user-select: none; }
+    h1 { font-size: 16px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; color: #031b4e; }
+    p { font-size: 13.5px; margin: 0 0 8px; }
+    @media print { body { display: none !important; } }
+</style>
+</head>
+<body oncontextmenu="return false;">
+    <h1>{$safeName} — Resume / CV (View-Only)</h1>
+    {$bodyHtml}
+</body>
+</html>
+HTML;
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

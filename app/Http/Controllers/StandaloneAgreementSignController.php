@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 class StandaloneAgreementSignController extends Controller
 {
@@ -51,14 +52,22 @@ class StandaloneAgreementSignController extends Controller
         $validated = $request->validate([
             'signer_name' => 'required|string|min:2|max:255',
             'recipient_phone' => 'nullable|string|max:30',
-            'signature_type' => 'required|in:draw,type',
+            'signature_type' => 'required|in:draw,type,upload',
             'drawn_signature' => 'required_if:signature_type,draw|nullable|string',
             'typed_signature' => 'required_if:signature_type,type|nullable|string|min:2|max:255',
+            'signature_file' => 'required_if:signature_type,upload|nullable|image|mimes:png,jpg,jpeg|max:2048',
+            'live_photo' => 'required|string',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'terms_accepted' => 'accepted',
         ], [
             'signer_name.required' => 'Please enter your full legal name.',
             'drawn_signature.required_if' => 'Please draw your signature in the signature box.',
             'typed_signature.required_if' => 'Please type your signature name.',
+            'signature_file.required_if' => 'Please upload your signature image.',
+            'live_photo.required' => 'Please capture your live camera photo before submitting.',
+            'latitude.required' => 'Please share your live location before submitting.',
+            'longitude.required' => 'Please share your live location before submitting.',
             'terms_accepted.accepted' => 'Please confirm that you have read and accept the agreement terms.',
         ]);
 
@@ -76,16 +85,41 @@ class StandaloneAgreementSignController extends Controller
             }
         }
 
-        $completedNow = DB::transaction(function () use ($agreement, $validated, $request) {
+        $livePhotoRaw = (string) $validated['live_photo'];
+        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/s', $livePhotoRaw, $photoMatch)) {
+            return back()
+                ->withInput()
+                ->withErrors(['live_photo' => 'Invalid live camera photo. Please capture your photo again.']);
+        }
+
+        $livePhotoBinary = base64_decode($photoMatch[2], true);
+        if ($livePhotoBinary === false || strlen($livePhotoBinary) < 500 || strlen($livePhotoBinary) > 5_000_000) {
+            return back()
+                ->withInput()
+                ->withErrors(['live_photo' => 'Invalid or oversized live camera photo. Please capture again.']);
+        }
+
+        $photoExt = $photoMatch[1] === 'jpeg' ? 'jpg' : $photoMatch[1];
+        $livePhotoPath = 'live_photos/standalone_' . $agreement->id . '_' . time() . '.' . $photoExt;
+        Storage::disk('public')->put($livePhotoPath, $livePhotoBinary);
+
+        $uploadedSignaturePath = null;
+        if ($validated['signature_type'] === 'upload' && $request->hasFile('signature_file')) {
+            $uploadedSignaturePath = $request->file('signature_file')->store('signatures', 'public');
+        }
+
+        $completedNow = DB::transaction(function () use ($agreement, $validated, $request, $livePhotoPath, $uploadedSignaturePath) {
             $locked = StandaloneAgreement::whereKey($agreement->id)->lockForUpdate()->firstOrFail();
             if ($locked->isSigned()) {
                 return false;
             }
 
             $signerName = trim($validated['signer_name']);
-            $signatureData = $validated['signature_type'] === 'draw'
-                ? (string) $validated['drawn_signature']
-                : trim((string) $validated['typed_signature']);
+            $signatureData = match ($validated['signature_type']) {
+                'draw' => (string) $validated['drawn_signature'],
+                'upload' => (string) $uploadedSignaturePath,
+                default => trim((string) $validated['typed_signature']),
+            };
 
             $locked->update([
                 'status' => 'signed',
@@ -96,10 +130,13 @@ class StandaloneAgreementSignController extends Controller
                     : $locked->recipient_phone,
                 'signature_type' => $validated['signature_type'],
                 'signature_data' => $signatureData,
+                'live_photo_path' => $livePhotoPath,
                 'terms_accepted' => true,
                 'signed_at' => now(),
                 'signer_ip' => $request->ip(),
                 'signer_user_agent' => (string) $request->userAgent(),
+                'latitude' => round((float) $validated['latitude'], 7),
+                'longitude' => round((float) $validated['longitude'], 7),
             ]);
 
             return true;
@@ -108,6 +145,11 @@ class StandaloneAgreementSignController extends Controller
         $agreement->refresh();
 
         if (!$completedNow) {
+            Storage::disk('public')->delete($livePhotoPath);
+            if ($uploadedSignaturePath) {
+                Storage::disk('public')->delete($uploadedSignaturePath);
+            }
+
             return redirect()
                 ->route('standalone-agreement.show', ['token' => $agreement->token])
                 ->with('success', 'This agreement has already been digitally signed and submitted.');

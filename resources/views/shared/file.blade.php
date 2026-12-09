@@ -157,7 +157,10 @@
                         <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
                             @if($card['can_view_cv'] && !empty($card['cv_url']))
                                 <button type="button"
-                                        onclick="openReadOnlyCvModal(@json($card['cv_url']), @json($card['name']), @json($card['cv_ext']))"
+                                        data-cv-url="{{ $card['cv_url'] }}"
+                                        data-cv-name="{{ $card['name'] }}"
+                                        data-cv-ext="{{ $card['cv_ext'] }}"
+                                        onclick="openReadOnlyCvModal(this.dataset.cvUrl, this.dataset.cvName, this.dataset.cvExt)"
                                         class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 transition-colors">
                                     <i class="fas fa-eye"></i>
                                     <span>View CV (Read-Only)</span>
@@ -219,6 +222,12 @@
                 return;
             }
 
+            if (lowerExt === 'docx') {
+                const separator = cvUrl.includes('?') ? '&' : '?';
+                renderIframeToolbarHidden(body, `${cvUrl}${separator}html_preview=1`);
+                return;
+            }
+
             if (lowerExt === 'pdf' && window.pdfjsLib) {
                 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 pdfjsLib.getDocument({ url: cvUrl, withCredentials: true }).promise.then(async (pdf) => {
@@ -244,7 +253,7 @@
         function renderIframeToolbarHidden(container, cvUrl) {
             container.innerHTML = '';
             const frame = document.createElement('iframe');
-            frame.src = `${cvUrl}#toolbar=0&navpanes=0&scrollbar=1`;
+            frame.src = cvUrl.includes('html_preview=1') ? cvUrl : `${cvUrl}#toolbar=0&navpanes=0&scrollbar=1`;
             frame.className = 'w-full h-full min-h-[70vh] rounded-xl border border-slate-800 bg-white';
             container.appendChild(frame);
         }
@@ -253,6 +262,18 @@
             document.getElementById('readOnlyCvModal').classList.add('hidden');
             document.getElementById('roCvBody').innerHTML = '';
         }
+
+        document.getElementById('readOnlyCvModal')?.addEventListener('click', function (e) {
+            if (e.target === this) {
+                closeReadOnlyCvModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !document.getElementById('readOnlyCvModal')?.classList.contains('hidden')) {
+                closeReadOnlyCvModal();
+            }
+        });
     </script>
 </body>
 </html>

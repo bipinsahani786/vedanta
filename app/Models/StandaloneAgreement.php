@@ -29,9 +29,12 @@ class StandaloneAgreement extends Model
         'signer_name',
         'signature_type',
         'signature_data',
+        'live_photo_path',
         'terms_accepted',
         'signer_ip',
         'signer_user_agent',
+        'latitude',
+        'longitude',
         'pdf_path',
     ];
 
@@ -43,6 +46,8 @@ class StandaloneAgreement extends Model
         'signed_at' => 'datetime',
         'terms_accepted' => 'boolean',
         'resent_count' => 'integer',
+        'latitude' => 'float',
+        'longitude' => 'float',
     ];
 
     public function sender(): BelongsTo
