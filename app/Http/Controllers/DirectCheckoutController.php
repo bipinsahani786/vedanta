@@ -16,6 +16,17 @@ use Illuminate\Support\Str;
 class DirectCheckoutController extends Controller
 {
     /**
+     * Shareable direct payment link landing (/pay/standard or /pay/premium).
+     */
+    public function landing(string $plan)
+    {
+        $normalized = strtolower(trim($plan));
+        abort_unless(in_array($normalized, ['standard', 'premium'], true), 404);
+
+        return view('pricing', ['autoOpenPlan' => $normalized]);
+    }
+
+    /**
      * Initiate direct PhonePe checkout from the public Plan & Pricing page
      * without requiring prior login or multi-step registration.
      */

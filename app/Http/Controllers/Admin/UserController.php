@@ -1324,4 +1324,28 @@ class UserController extends Controller
 
         return redirect('/');
     }
+
+    public function showChangePassword()
+    {
+        return view('admin.account.password', ['user' => auth()->user()]);
+    }
+
+    public function updateOwnPassword(Request $request)
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|max:64|confirmed',
+        ]);
+
+        $user = auth()->user();
+        if (! Hash::check($request->current_password, $user->password)) {
+            return back()->withErrors(['current_password' => 'Current password is incorrect.']);
+        }
+
+        $user->update([
+            'password' => Hash::make($request->password),
+        ]);
+
+        return back()->with('success', 'Your admin password has been updated successfully.');
+    }
 }

@@ -482,16 +482,35 @@
                     </div>
 
                     {{-- Profile Dropdown --}}
-                    <div
-                        class="flex items-center gap-3 pl-3 sm:pl-5 border-l border-card-border cursor-pointer hover:opacity-80 transition-opacity">
-                        <div class="hidden sm:block text-right">
-                            <p class="text-sm font-bold text-text-main leading-none">{{ auth()->user()->name }}</p>
-                            <p class="text-[10px] text-text-dark/50 mt-1 uppercase tracking-wider font-semibold">Super
-                                Admin</p>
-                        </div>
-                        <div
-                            class="h-10 w-10 rounded-xl bg-gradient-to-br from-accent-blue to-accent-blue/70 text-white flex items-center justify-center font-bold shadow-lg shadow-accent-blue/20">
-                            {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                    <div class="relative pl-3 sm:pl-5 border-l border-card-border" x-data="{ open: false }" @click.outside="open = false">
+                        <button type="button" @click="open = !open"
+                            class="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity focus:outline-none">
+                            <div class="hidden sm:block text-right">
+                                <p class="text-sm font-bold text-text-main leading-none">{{ auth()->user()->name }}</p>
+                                <p class="text-[10px] text-text-dark/50 mt-1 uppercase tracking-wider font-semibold">{{ ucfirst(auth()->user()->role) }}</p>
+                            </div>
+                            <div
+                                class="h-10 w-10 rounded-xl bg-gradient-to-br from-accent-blue to-accent-blue/70 text-white flex items-center justify-center font-bold shadow-lg shadow-accent-blue/20">
+                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                            </div>
+                        </button>
+
+                        <div x-show="open" x-transition
+                             class="absolute right-0 top-12 w-56 bg-white border border-gray-100 rounded-2xl shadow-2xl z-50 overflow-hidden py-1.5"
+                             style="display:none">
+                            <a href="{{ route('admin.account.password') }}"
+                               class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700">
+                                <i class="fas fa-key text-blue-600 w-4 text-center"></i>
+                                <span>Change My Password</span>
+                            </a>
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit"
+                                        class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 text-left cursor-pointer">
+                                    <i class="fas fa-sign-out-alt w-4 text-center"></i>
+                                    <span>Logout</span>
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>

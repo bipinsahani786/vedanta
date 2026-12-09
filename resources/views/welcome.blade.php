@@ -136,16 +136,16 @@
                         <div id="fc-1-icon-wrap" class="bg-[#ffb800] w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl mb-3 shadow-md border border-[#ffb800]/50 transition-colors duration-300">
                             <i id="fc-1-icon" class="fas fa-briefcase"></i>
                         </div>
-                        <h4 id="fc-1-title" class="text-slate-800 font-extrabold text-[16px] mb-0.5">20K +</h4>
-                        <p id="fc-1-desc" class="text-[9px] text-slate-500 font-bold uppercase tracking-wide">Job Vacancy</p>
+                        <h4 id="fc-1-title" class="text-slate-800 font-extrabold text-[16px] mb-0.5">{{ number_format($totalJobs ?? 0) }}</h4>
+                        <p id="fc-1-desc" class="text-[9px] text-slate-500 font-bold uppercase tracking-wide">Live Openings</p>
                     </div>
                 </div>
 
                 <!-- Floating Card 2 (Bottom Right) -->
                 <div id="fc-2" class="absolute z-30 bottom-[0%] lg:bottom-[5%] -right-[5%] lg:-right-[10%] cursor-pointer group transition-all duration-[600ms] ease-in-out">
                     <div class="bg-white rounded-[14px] p-5 shadow-2xl flex flex-col items-center min-w-[130px] animate-float group-hover:animate-none group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300" style="animation-delay: 1.5s;">
-                        <h4 id="fc-2-title" class="text-slate-800 font-extrabold text-[14px] mb-1">1+ Million</h4>
-                        <p id="fc-2-desc" class="text-[10px] text-slate-500 font-bold mb-3">Trusted User</p>
+                        <h4 id="fc-2-title" class="text-slate-800 font-extrabold text-[14px] mb-1">{{ number_format(($totalCandidates ?? 0) + ($totalEmployers ?? 0)) }}+</h4>
+                        <p id="fc-2-desc" class="text-[10px] text-slate-500 font-bold mb-3">Registered Users</p>
                         <div id="fc-2-avatars" class="flex items-center">
                             <img src="https://i.pravatar.cc/100?img=11" alt="User" class="w-8 h-8 rounded-full border-2 border-white first:ml-0 shadow-md relative z-10">
                             <img src="https://i.pravatar.cc/100?img=32" alt="User" class="w-8 h-8 rounded-full border-2 border-white -ml-3 shadow-md relative z-20">
@@ -198,7 +198,7 @@
     <section class="bg-gradient-to-r from-[#129aef] to-[#031b4e] py-12 px-6 lg:px-[5%] text-white">
         <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-x divide-white/20">
             <div>
-                <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="500">500</span><span class="text-[#ffb800]">+</span></h3>
+                <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="{{ (int) ($totalJobs ?? 0) }}">{{ number_format($totalJobs ?? 0) }}</span></h3>
                 <p class="text-sm font-medium text-white/80 uppercase tracking-wide mt-3">Current Openings</p>
             </div>
             <div>
@@ -206,11 +206,11 @@
                 <p class="text-sm font-medium text-white/80 uppercase tracking-wide mt-3">Jobs Fulfillment Rate</p>
             </div>
             <div>
-                 <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="2500">2,500</span><span class="text-[#ffb800]">+</span></h3>
+                 <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="{{ (int) ($totalApplications ?? 0) }}">{{ number_format($totalApplications ?? 0) }}</span><span class="text-[#ffb800]">+</span></h3>
                 <p class="text-sm font-medium text-white/80 uppercase tracking-wide mt-3">Jobs Applied</p>
             </div>
             <div>
-                <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="150">150</span><span class="text-[#ffb800]">+</span></h3>
+                <h3 class="text-4xl lg:text-6xl font-bold mb-2"><span class="stat-counter" data-count="{{ (int) ($totalEmployers ?? 0) }}">{{ number_format($totalEmployers ?? 0) }}</span><span class="text-[#ffb800]">+</span></h3>
                 <p class="text-sm font-medium text-white/80 uppercase tracking-wide mt-3">Satisfied Schools</p>
             </div>
         </div>
