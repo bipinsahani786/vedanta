@@ -215,6 +215,33 @@ class ApplicationController extends Controller
             } elseif ($application->interview_date || in_array($status, ['interviewed', 'shortlisted'], true)) {
                 \App\Services\ReferralService::advanceStage($application->candidate, 'interview_scheduled');
             }
+
+            $wa = app(\App\Services\KrayaWhatsAppService::class);
+            $waCandidate = $application->candidate;
+            $waEvent = null;
+            if ($isNewSchedule || $isRescheduled) {
+                $waEvent = 'interview_scheduled';
+            } elseif ($status !== $oldStatus) {
+                $waEvent = match ($status) {
+                    'shortlisted' => 'application_shortlisted',
+                    'interviewed' => 'interview_scheduled',
+                    'hold' => 'application_hold',
+                    'hired' => 'application_selected',
+                    'rejected' => 'application_rejected',
+                    default => null,
+                };
+            }
+
+            if ($waEvent !== null) {
+                $wa->sendEventTemplate(
+                    $waEvent,
+                    $waCandidate->phone,
+                    $waCandidate->name,
+                    [$wa->firstName($waCandidate->name, 'Candidate')],
+                    $waCandidate->id,
+                    auth()->id()
+                );
+            }
         }
     }
 

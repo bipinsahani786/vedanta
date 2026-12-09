@@ -10,6 +10,10 @@
            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-sm">
             <i class="fas fa-edit"></i> Edit School Profile
         </a>
+        <button type="button" onclick="openSendSchoolWhatsAppModal()"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i class="fab fa-whatsapp"></i> Send WhatsApp (API)
+        </button>
 
         @if($school->is_active)
             <a href="{{ route('admin.users.impersonate', $school->id) }}" target="_blank"
@@ -392,4 +396,71 @@
 </div>
 
 @include('admin.crm.partials.photo-modal')
+
+<!-- Send School WhatsApp Modal -->
+<div id="sendSchoolWhatsAppModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div class="flex justify-between items-center pb-3 mb-4 border-b border-gray-100">
+            <div>
+                <h3 class="font-bold text-lg text-gray-900 flex items-center gap-2">
+                    <i class="fab fa-whatsapp text-emerald-600"></i> Send WhatsApp to School
+                </h3>
+                <p class="text-xs text-gray-500 mt-0.5">To: <strong>{{ $schoolTitle }}</strong> ({{ $school->phone ?: 'No phone' }})</p>
+            </div>
+            <button type="button" onclick="closeSendSchoolWhatsAppModal()" class="text-gray-400 hover:text-gray-600 text-lg cursor-pointer">&times;</button>
+        </div>
+
+        <form action="{{ route('admin.schools.send-whatsapp', $school->id) }}" method="POST" class="space-y-4">
+            @csrf
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Mode</label>
+                <select name="send_mode" onchange="toggleSingleSchoolWaFields(this.value)" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                    <option value="template">Approved Template</option>
+                    <option value="session">24h Session Text</option>
+                </select>
+            </div>
+            <div id="singleSchoolWaTemplateWrap" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Template</label>
+                    <select name="template_name" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                        @foreach(($whatsappTemplates ?? []) as $tmpl)
+                            <option value="{{ $tmpl['display_name'] }}" {{ $tmpl['display_name'] === 'vpa_school_profiles_followup' ? 'selected' : '' }}>
+                                {{ $tmpl['display_name'] }} ({{ $tmpl['param_count'] }}p)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Variable 1</label>
+                    <input type="text" name="params[]" value="{first_name}" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+            </div>
+            <div id="singleSchoolWaSessionWrap" class="hidden">
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Session Message</label>
+                <textarea name="session_message" rows="3" placeholder="Hi {first_name}, ..." class="w-full rounded-xl border-gray-300 text-sm py-2 px-3"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button type="button" onclick="closeSendSchoolWhatsAppModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">
+                    <i class="fab fa-whatsapp mr-1"></i> Send WhatsApp
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    function openSendSchoolWhatsAppModal() {
+        document.getElementById('sendSchoolWhatsAppModal').classList.remove('hidden');
+    }
+    function closeSendSchoolWhatsAppModal() {
+        document.getElementById('sendSchoolWhatsAppModal').classList.add('hidden');
+    }
+    function toggleSingleSchoolWaFields(mode) {
+        document.getElementById('singleSchoolWaTemplateWrap').classList.toggle('hidden', mode !== 'template');
+        document.getElementById('singleSchoolWaSessionWrap').classList.toggle('hidden', mode !== 'session');
+    }
+</script>
+@endpush
 @endsection

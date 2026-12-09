@@ -282,6 +282,19 @@ class PaymentController extends Controller
         }
 
         $freshProfile = $fulfillment['user']?->fresh()?->profile ?? (auth()->user()?->fresh()?->profile);
+        $hasSigned = $freshProfile && (
+            $freshProfile->is_agreement_signed
+            || ! empty($freshProfile->signature_data)
+            || ! empty($freshProfile->agreement_signed_at)
+            || ! empty($freshProfile->agreement_pdf_path)
+            || $freshProfile->is_manual_agreement
+        );
+
+        if ($freshProfile && ! $hasSigned) {
+            return redirect()->route('candidate.wizard', ['step' => 1])
+                ->with('success', 'Payment processed successfully! Please sign the placement agreement and complete your profile.');
+        }
+
         if ($freshProfile && ! $freshProfile->hasCompletedProfileDetails()) {
             return redirect()->route('candidate.wizard', ['step' => 4])
                 ->with('success', 'Payment processed successfully! Please complete your profile details (100%) to unlock job applications.');

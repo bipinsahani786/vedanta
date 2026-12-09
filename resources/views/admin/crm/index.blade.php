@@ -752,6 +752,9 @@
     <button type="button" onclick="openBulkNotificationModal()" class="px-4 py-2 bg-accent-blue hover:bg-accent-blue-hover text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-md cursor-pointer">
         <i class="fas fa-paper-plane"></i> Send Bulk Notification / Email
     </button>
+    <button type="button" onclick="openBulkWhatsAppModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-md cursor-pointer">
+        <i class="fab fa-whatsapp"></i> Send Bulk WhatsApp
+    </button>
     @if(\Illuminate\Support\Facades\Schema::hasColumn('candidate_profiles', 'school_discovery_visible'))
         <button type="button" onclick="openBulkSchoolDiscoveryModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-md cursor-pointer">
             <i class="fas fa-school"></i> School Visibility
@@ -973,6 +976,86 @@
 </div>
 @endif
 
+<!-- Bulk WhatsApp Modal -->
+<div id="bulkWhatsAppModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-card-bg border border-card-border rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <button type="button" onclick="closeBulkWhatsAppModal()" class="absolute top-4 right-4 text-text-dark/50 hover:text-text-main cursor-pointer">
+            <i class="fas fa-times text-lg"></i>
+        </button>
+
+        <h3 class="text-lg font-bold text-text-main mb-1 flex items-center gap-2">
+            <i class="fab fa-whatsapp text-emerald-500"></i> Send Bulk WhatsApp (Kraya API)
+        </h3>
+        <p class="text-xs text-text-dark/60 mb-1">
+            Queue WhatsApp messages for <span id="waModalSelectedCount" class="font-bold text-emerald-500">0</span> selected candidate(s).
+        </p>
+        @if(! ($whatsappMasterEnabled ?? false))
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs mb-3">
+                Master WhatsApp API switch is OFF. Enable it in <a href="{{ route('admin.whatsapp-settings.index') }}" class="underline font-bold">WhatsApp API & Logs</a> before dispatching.
+            </div>
+        @endif
+
+        <form action="{{ route('admin.crm.candidate.bulk-whatsapp') }}" method="POST" id="bulkWhatsAppForm" class="space-y-4 mt-3">
+            @csrf
+            <input type="hidden" name="select_all_matching" id="bulkWaSelectAllMatching" value="0">
+            <input type="hidden" name="excluded_ids_csv" id="bulkWaExcludedCsv" value="">
+            @foreach(['status', 'search', 'subject_id', 'experience', 'qualification_id', 'state_id', 'city_id', 'gender', 'english_fluency', 'availability', 'salary', 'plan_amount'] as $filterKey)
+                @if(request()->filled($filterKey))
+                    <input type="hidden" name="{{ $filterKey }}" value="{{ request($filterKey) }}">
+                @endif
+            @endforeach
+            <div id="bulkWaCandidateInputs"></div>
+
+            <div>
+                <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wider mb-1.5">WhatsApp Send Mode</label>
+                <select name="send_mode" id="bulkWaSendMode" onchange="toggleBulkCrmWaFields(this.value)"
+                        class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2.5 text-sm text-text-main">
+                    <option value="smart_onboarding">Smart Onboarding Template (Auto-pick Profile / Agreement / Plan reminder per candidate)</option>
+                    <option value="template">Specific Approved Kraya Template</option>
+                    <option value="session">24h Session Free-Form Text</option>
+                </select>
+            </div>
+
+            <div id="bulkWaTemplateFields" class="hidden space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wider mb-1">Approved Template</label>
+                    <select name="template_name" id="bulkWaTemplateSelect" onchange="updateBulkCrmWaPreview()"
+                            class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2.5 text-sm text-text-main">
+                        <option value="">-- Select Template --</option>
+                        @foreach(($whatsappTemplates ?? []) as $tmpl)
+                            <option value="{{ $tmpl['display_name'] }}" data-body="{{ $tmpl['body_text'] }}" data-params="{{ $tmpl['param_count'] }}">
+                                {{ $tmpl['display_name'] }} ({{ $tmpl['param_count'] }}p)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div id="bulkWaPreviewBox" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-text-main whitespace-pre-line"></div>
+                <div>
+                    <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wider mb-1">Variable 1 (if template expects one)</label>
+                    <input type="text" name="params[]" value="{first_name}" placeholder="{first_name} or custom value"
+                           class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2 text-sm text-text-main">
+                </div>
+            </div>
+
+            <div id="bulkWaSessionFields" class="hidden">
+                <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wider mb-1">Session Message Text</label>
+                <textarea name="session_message" rows="3" placeholder="Hi {first_name}, ..."
+                          class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2 text-sm text-text-main"></textarea>
+                <p class="text-[11px] text-text-dark/50 mt-1">Only delivers if candidate messaged your WhatsApp within the last 24h.</p>
+            </div>
+
+            <div class="pt-2 flex justify-end gap-2">
+                <button type="button" onclick="closeBulkWhatsAppModal()" class="px-4 py-2 bg-secondary-bg text-text-dark/70 text-xs font-bold rounded-xl cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm">
+                    <i class="fab fa-whatsapp mr-1"></i> Queue Bulk WhatsApp
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -1189,6 +1272,32 @@
         } else {
             customFields.classList.add('hidden');
         }
+    }
+
+    function openBulkWhatsAppModal() {
+        if (!syncBulkSelectionInputs('bulkWaCandidateInputs', 'bulkWaSelectAllMatching', 'bulkWaExcludedCsv', 'waModalSelectedCount')) {
+            return;
+        }
+        document.getElementById('bulkWhatsAppModal').classList.remove('hidden');
+    }
+
+    function closeBulkWhatsAppModal() {
+        document.getElementById('bulkWhatsAppModal').classList.add('hidden');
+    }
+
+    function toggleBulkCrmWaFields(mode) {
+        document.getElementById('bulkWaTemplateFields').classList.toggle('hidden', mode !== 'template');
+        document.getElementById('bulkWaSessionFields').classList.toggle('hidden', mode !== 'session');
+    }
+
+    function updateBulkCrmWaPreview() {
+        const sel = document.getElementById('bulkWaTemplateSelect');
+        const box = document.getElementById('bulkWaPreviewBox');
+        if (!sel || !box) return;
+        const opt = sel.options[sel.selectedIndex];
+        const body = opt ? (opt.getAttribute('data-body') || '') : '';
+        box.textContent = body;
+        box.classList.toggle('hidden', !body);
     }
 </script>
 @endpush

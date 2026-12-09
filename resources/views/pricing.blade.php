@@ -8,9 +8,8 @@
 
 @php
     $isCandidate = auth()->check() && auth()->user()->role === 'candidate';
-    $planActionUrl = $isCandidate ? route('candidate.payment.show') : route('candidate.register');
-    $planActionLabelStandard = $isCandidate ? 'Choose Standard Plan' : 'Register with Standard';
-    $planActionLabelPremium = $isCandidate ? 'Choose Premium Plan' : 'Register with Premium';
+    $planActionLabelStandard = $isCandidate ? 'Pay ₹500 & Activate Standard' : 'Register & Pay ₹500';
+    $planActionLabelPremium = $isCandidate ? 'Pay ₹1,000 & Activate Premium' : 'Register & Pay ₹1,000';
 @endphp
 
 <!-- Registration Plans Section -->
@@ -99,11 +98,23 @@
                     </ul>
                 </div>
 
-                <a href="{{ $planActionUrl }}"
-                    class="w-full py-3.5 px-6 rounded-xl bg-[#040e2d] hover:bg-[#129aef] text-white font-bold text-sm text-center transition-all shadow-md hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                    <span>{{ $planActionLabelStandard }}</span>
-                    <i class="fas fa-arrow-right text-xs"></i>
-                </a>
+                @if($isCandidate)
+                    <form action="{{ route('pricing.direct-checkout') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="plan_type" value="standard">
+                        <button type="submit"
+                            class="w-full py-3.5 px-6 rounded-xl bg-[#040e2d] hover:bg-[#129aef] text-white font-bold text-sm text-center transition-all shadow-md hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer">
+                            <span>{{ $planActionLabelStandard }}</span>
+                            <i class="fas fa-arrow-right text-xs"></i>
+                        </button>
+                    </form>
+                @else
+                    <button type="button" onclick="openDirectCheckoutModal('standard')"
+                        class="w-full py-3.5 px-6 rounded-xl bg-[#040e2d] hover:bg-[#129aef] text-white font-bold text-sm text-center transition-all shadow-md hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>{{ $planActionLabelStandard }}</span>
+                        <i class="fas fa-arrow-right text-xs"></i>
+                    </button>
+                @endif
             </div>
 
             <!-- Premium Plan Card -->
@@ -178,11 +189,23 @@
                     </ul>
                 </div>
 
-                <a href="{{ $planActionUrl }}"
-                    class="w-full py-3.5 px-6 rounded-xl bg-[#ffb800] hover:bg-yellow-400 text-[#040e2d] font-extrabold text-sm text-center transition-all shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                    <span>{{ $planActionLabelPremium }}</span>
-                    <i class="fas fa-arrow-right text-xs"></i>
-                </a>
+                @if($isCandidate)
+                    <form action="{{ route('pricing.direct-checkout') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="plan_type" value="premium">
+                        <button type="submit"
+                            class="w-full py-3.5 px-6 rounded-xl bg-[#ffb800] hover:bg-yellow-400 text-[#040e2d] font-extrabold text-sm text-center transition-all shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer">
+                            <span>{{ $planActionLabelPremium }}</span>
+                            <i class="fas fa-arrow-right text-xs"></i>
+                        </button>
+                    </form>
+                @else
+                    <button type="button" onclick="openDirectCheckoutModal('premium')"
+                        class="w-full py-3.5 px-6 rounded-xl bg-[#ffb800] hover:bg-yellow-400 text-[#040e2d] font-extrabold text-sm text-center transition-all shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>{{ $planActionLabelPremium }}</span>
+                        <i class="fas fa-arrow-right text-xs"></i>
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -558,4 +581,89 @@
         </div>
     </div>
 </section>
+
+<!-- Quick Direct Checkout Modal (No Login Required) -->
+<div id="directCheckoutModal" class="fixed inset-0 z-[80] hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 md:p-7 shadow-2xl relative text-slate-900">
+        <button type="button" onclick="closeDirectCheckoutModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+            <i class="fas fa-times"></i>
+        </button>
+
+        <div class="mb-5">
+            <span id="dcPlanBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#129aef] text-[11px] font-extrabold uppercase tracking-wider mb-2">
+                <i class="fas fa-bolt"></i> Instant Checkout
+            </span>
+            <h3 class="text-xl font-extrabold text-[#040e2d]" id="dcPlanTitle">Standard Registration — ₹500</h3>
+            <p class="text-xs text-slate-500 mt-1">Enter your basic contact details to pay directly via PhonePe UPI / Card / NetBanking. Your account &amp; receipt are created automatically.</p>
+        </div>
+
+        @if(session('error') || $errors->any())
+            <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                {{ session('error') ?: $errors->first() }}
+            </div>
+        @endif
+
+        <form action="{{ route('pricing.direct-checkout') }}" method="POST" class="space-y-4">
+            @csrf
+            <input type="hidden" name="plan_type" id="dcPlanTypeInput" value="{{ old('plan_type', 'standard') }}">
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Full Name <span class="text-rose-500">*</span></label>
+                <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Priya Sharma"
+                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-[#129aef] focus:border-[#129aef] outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Mobile Number (WhatsApp) <span class="text-rose-500">*</span></label>
+                <input type="tel" name="phone" value="{{ old('phone') }}" required placeholder="10-digit mobile number"
+                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-[#129aef] focus:border-[#129aef] outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Email Address <span class="text-rose-500">*</span></label>
+                <input type="email" name="email" value="{{ old('email') }}" required placeholder="you@example.com"
+                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-[#129aef] focus:border-[#129aef] outline-none">
+            </div>
+
+            <button type="submit" id="dcSubmitBtn"
+                    class="w-full py-3.5 px-5 rounded-xl bg-[#040e2d] hover:bg-[#129aef] text-white font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fas fa-lock text-xs"></i>
+                <span id="dcSubmitLabel">Proceed to Pay ₹500</span>
+            </button>
+
+            <p class="text-[11px] text-center text-slate-400">
+                Already registered? <a href="{{ route('login') }}" class="text-[#129aef] font-bold hover:underline">Login here</a>
+            </p>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    function openDirectCheckoutModal(plan) {
+        const isPremium = plan === 'premium';
+        document.getElementById('dcPlanTypeInput').value = isPremium ? 'premium' : 'standard';
+        document.getElementById('dcPlanTitle').textContent = isPremium
+            ? 'Premium Registration — ₹1,000'
+            : 'Standard Registration — ₹500';
+        document.getElementById('dcSubmitLabel').textContent = isPremium
+            ? 'Proceed to Pay ₹1,000'
+            : 'Proceed to Pay ₹500';
+        document.getElementById('dcSubmitBtn').className = isPremium
+            ? 'w-full py-3.5 px-5 rounded-xl bg-[#ffb800] hover:bg-yellow-400 text-[#040e2d] font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer'
+            : 'w-full py-3.5 px-5 rounded-xl bg-[#040e2d] hover:bg-[#129aef] text-white font-extrabold text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer';
+        document.getElementById('directCheckoutModal').classList.remove('hidden');
+    }
+
+    function closeDirectCheckoutModal() {
+        document.getElementById('directCheckoutModal').classList.add('hidden');
+    }
+
+    @if(old('plan_type') && ($errors->any() || session('error')))
+    document.addEventListener('DOMContentLoaded', function () {
+        openDirectCheckoutModal(@json(old('plan_type')));
+    });
+    @endif
+</script>
+@endpush
 @endsection

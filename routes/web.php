@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\BulkEmailController;
+use App\Http\Controllers\Admin\BulkWhatsAppController;
+use App\Http\Controllers\Admin\WhatsAppSettingsController;
 use App\Http\Controllers\Admin\CandidateAccessRequestController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CityController;
@@ -91,6 +93,7 @@ Route::get('/refund', function () {
 Route::get('/pricing', function () {
     return view('pricing');
 })->name('pricing');
+Route::post('/pricing/direct-checkout', [\App\Http\Controllers\DirectCheckoutController::class, 'initiate'])->name('pricing.direct-checkout');
 Route::get('/cookie', function () {
     return view('cookie');
 })->name('cookie');
@@ -561,6 +564,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/crm/candidate/{id}/magic-login', [CrmController::class, 'magicLogin'])->name('crm.candidate.magic-login');
     Route::post('/crm/candidate/{id}/remind', [CrmController::class, 'sendOnboardingReminder'])->name('crm.candidate.remind');
     Route::post('/crm/candidates/bulk-remind', [CrmController::class, 'sendBulkOnboardingReminder'])->name('crm.candidate.bulk-remind');
+    Route::post('/crm/candidates/bulk-whatsapp', [CrmController::class, 'sendBulkWhatsApp'])->name('crm.candidate.bulk-whatsapp');
     Route::post('/crm/candidate/{id}/upload-agreement', [CrmController::class, 'uploadAgreement'])->name('crm.candidate.upload-agreement');
     Route::post('/crm/candidate/{id}/restore-agreement', [CrmController::class, 'restoreAgreement'])->name('crm.candidate.restore-agreement');
     Route::post('/crm/candidate/{id}/send-agreement-link', [CrmController::class, 'sendAgreementLink'])->name('crm.candidate.send-agreement-link');
@@ -576,6 +580,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/agreements/{agreement}/expire', [StandaloneAgreementController::class, 'expire'])->name('standalone-agreements.expire');
     Route::get('/agreements/{agreement}/pdf', [StandaloneAgreementController::class, 'pdf'])->name('standalone-agreements.pdf');
     Route::post('/crm/candidate/{id}/send-email', [CrmController::class, 'sendCandidateEmail'])->name('crm.candidate.send-email');
+    Route::post('/crm/candidate/{id}/send-whatsapp', [CrmController::class, 'sendCandidateWhatsApp'])->name('crm.candidate.send-whatsapp');
     Route::post('/crm/candidate/{id}/password-reset-link', [CrmController::class, 'sendPasswordResetLink'])->name('crm.candidate.password-reset-link');
     Route::post('/crm/candidate/{id}/temporary-password', [CrmController::class, 'issueTemporaryPassword'])->name('crm.candidate.temporary-password');
     Route::post('/crm/candidate/{id}/school-discovery', [CrmController::class, 'updateSchoolDiscovery'])->name('crm.candidate.school-discovery');
@@ -619,6 +624,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/bulk-email', [BulkEmailController::class, 'index'])->name('bulk-email.index');
     Route::post('/bulk-email/send', [BulkEmailController::class, 'send'])->name('bulk-email.send');
     Route::get('/bulk-email/search-users', [BulkEmailController::class, 'searchUsers'])->name('bulk-email.search-users');
+
+    // Bulk WhatsApp & WhatsApp Cloud API Settings/Logs
+    Route::get('/bulk-whatsapp', [BulkWhatsAppController::class, 'index'])->name('bulk-whatsapp.index');
+    Route::post('/bulk-whatsapp/send', [BulkWhatsAppController::class, 'send'])->name('bulk-whatsapp.send');
+    Route::get('/bulk-whatsapp/search-users', [BulkWhatsAppController::class, 'searchUsers'])->name('bulk-whatsapp.search-users');
+
+    Route::get('/whatsapp/settings', [WhatsAppSettingsController::class, 'index'])->name('whatsapp-settings.index');
+    Route::post('/whatsapp/settings', [WhatsAppSettingsController::class, 'update'])->name('whatsapp-settings.update');
+    Route::post('/whatsapp/refresh-templates', [WhatsAppSettingsController::class, 'refreshTemplates'])->name('whatsapp-settings.refresh-templates');
+    Route::post('/whatsapp/send-test', [WhatsAppSettingsController::class, 'sendTest'])->name('whatsapp-settings.send-test');
     Route::post('/applications/{id}/share-review', [App\Http\Controllers\Admin\ApplicationController::class, 'shareReview'])->name('applications.share-review');
     Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
 
@@ -637,6 +652,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/schools/create', [SchoolCrmController::class, 'create'])->name('schools.create');
     Route::post('/schools/quick-store', [SchoolCrmController::class, 'quickStore'])->name('schools.quick-store');
     Route::post('/schools/bulk-action', [SchoolCrmController::class, 'bulkAction'])->name('schools.bulk-action');
+    Route::post('/schools/bulk-whatsapp', [SchoolCrmController::class, 'bulkWhatsApp'])->name('schools.bulk-whatsapp');
+    Route::post('/schools/{id}/send-whatsapp', [SchoolCrmController::class, 'sendSchoolWhatsApp'])->name('schools.send-whatsapp');
     Route::post('/schools', [SchoolCrmController::class, 'store'])->name('schools.store');
     Route::get('/schools/{id}', [SchoolCrmController::class, 'show'])->name('schools.show');
     Route::get('/schools/{id}/edit', [SchoolCrmController::class, 'edit'])->name('schools.edit');
