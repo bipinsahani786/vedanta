@@ -82,6 +82,11 @@
         {{ session('success') }}
     </div>
 @endif
+@if(session('error'))
+    <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl text-sm font-medium shadow-xs">
+        {{ session('error') }}
+    </div>
+@endif
 @if($errors->any())
     <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl text-sm shadow-xs">
         <ul class="list-disc pl-5">
@@ -618,11 +623,18 @@
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Paid / Pending Dues</div>
                     <div class="text-xs font-bold text-emerald-700">
-                        ₹{{ number_format($candidate->profile->paid_amount ?? 0) }}
-                        @if(($candidate->profile->pending_amount ?? 0) > 0)
-                            <span class="text-rose-600 ml-1">/ Due ₹{{ number_format($candidate->profile->pending_amount) }}</span>
-                        @endif
+                        Paid: ₹{{ number_format($candidate->profile->paid_amount ?? 0) }}
                     </div>
+                    @if(($duesBreakdown['plan_due'] ?? 0) > 0)
+                        <div class="text-[11px] font-bold text-amber-600 mt-0.5">
+                            Plan Due: ₹{{ number_format($duesBreakdown['plan_due']) }}
+                        </div>
+                    @endif
+                    @if(($duesBreakdown['service_charge_due'] ?? 0) > 0)
+                        <div class="text-[11px] font-bold text-rose-600 mt-0.5">
+                            Service Charge Due: ₹{{ number_format($duesBreakdown['service_charge_due']) }}
+                        </div>
+                    @endif
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Applications Quota</div>
@@ -693,7 +705,7 @@
                         @forelse($invoices as $invoice)
                         <tr>
                             <td class="py-2.5 px-4">
-                                {{ $invoice->jobApplication?->jobPost?->title ?? 'N/A' }}
+                                {{ $invoice->jobApplication?->jobPost?->title ?? ($invoice->description ?: 'N/A') }}
                                 @if($invoice->jobApplication?->jobPost)
                                     <span class="text-xs font-mono font-semibold text-gray-500 ml-1">({{ $invoice->jobApplication->jobPost->job_code }})</span>
                                 @endif

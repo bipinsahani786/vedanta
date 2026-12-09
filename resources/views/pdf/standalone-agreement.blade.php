@@ -223,6 +223,42 @@
             font-size: 7pt;
             color: #1e3a8a;
         }
+        .photo-verification-box {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            border: 1px solid #0b6e87;
+            page-break-inside: avoid;
+        }
+        .photo-verification-header {
+            background-color: #031b4e;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 7.5pt;
+            text-align: center;
+            padding: 4px;
+            letter-spacing: 0.4px;
+        }
+        .photo-cell {
+            width: 48%;
+            text-align: center;
+            vertical-align: middle;
+            padding: 6px;
+            border-right: 1px solid #d1d5db;
+        }
+        .verified-cell {
+            width: 52%;
+            text-align: center;
+            vertical-align: middle;
+            padding: 6px;
+        }
+        .candidate-photo {
+            width: 130px;
+            max-width: 145px;
+            max-height: 105px;
+            border: 1.5px solid #031b4e;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -294,6 +330,30 @@
         </tr>
     </table>
 
+    @if(!empty($livePhotoBase64))
+        <table class="photo-verification-box">
+            <tr>
+                <td colspan="2" class="photo-verification-header">SIGNATORY PHOTO (LIVE CAMERA CAPTURE)</td>
+            </tr>
+            <tr>
+                <td class="photo-cell">
+                    <img src="{{ $livePhotoBase64 }}" class="candidate-photo" alt="Live Captured Photo">
+                    <div style="font-size: 6.2pt; color: #031b4e; margin-top: 3px; font-weight: bold;">Live Camera Verification Photo</div>
+                </td>
+                <td class="verified-cell">
+                    <div style="color: #15803d; font-weight: bold; font-size: 9.5pt;">&#10003; IDENTITY &amp; LOCATION VERIFIED</div>
+                    <div style="font-size: 6.8pt; color: #374151; margin-top: 3px;">
+                        Agreement ID: <strong>{{ $agreement->agreement_code }}</strong><br>
+                        @if($agreement->latitude !== null && $agreement->longitude !== null)
+                            GPS: <strong>{{ number_format((float) $agreement->latitude, 5) }}, {{ number_format((float) $agreement->longitude, 5) }}</strong><br>
+                        @endif
+                        IP: <strong>{{ $agreement->signer_ip ?? 'Captured Online' }}</strong>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    @endif
+
     @if(!empty($agreement->admin_note))
         <div class="note-box">
             <strong>Agency Dispatch Note:</strong> {{ $agreement->admin_note }}
@@ -321,6 +381,12 @@
             <th>IP / Device Audit Trail</th>
             <td>{{ $agreement->signer_ip ?? 'Captured Online' }} / {{ \Illuminate\Support\Str::limit($agreement->signer_user_agent ?? 'Web Browser', 65) }}</td>
         </tr>
+        @if($agreement->latitude !== null && $agreement->longitude !== null)
+            <tr>
+                <th>GPS Location Coordinates</th>
+                <td>{{ number_format((float) $agreement->latitude, 6) }}, {{ number_format((float) $agreement->longitude, 6) }}</td>
+            </tr>
+        @endif
         <tr>
             <th>Execution Status</th>
             <td><strong style="color: #15803d;">ACCEPTED ONLINE / DIGITALLY EXECUTED</strong></td>
@@ -342,7 +408,7 @@
                 </div>
 
                 <div style="text-align: center; min-height: 40px; padding-top: 3px;">
-                    @if($agreement->signature_type === 'draw' && !empty($signatureSrc))
+                    @if(in_array($agreement->signature_type, ['draw', 'upload'], true) && !empty($signatureSrc))
                         <img src="{{ $signatureSrc }}" style="max-height: 42px; max-width: 165px;" alt="Recipient Signature">
                     @else
                         <div class="cursive-signature" style="color: #111827; font-size: 18px;">
@@ -352,7 +418,7 @@
                 </div>
 
                 <div style="font-size: 5.8pt; color: #6b7280; text-align: center; margin-top: 3px;">
-                    {{ $signerName }} &bull; {{ $agreement->signature_type === 'draw' ? 'Drawn Digital Signature' : 'Typed Digital Signature' }}
+                    {{ $signerName }} &bull; {{ match($agreement->signature_type) { 'draw' => 'Drawn Digital Signature', 'upload' => 'Uploaded Signature', default => 'Typed Digital Signature' } }}
                 </div>
             </td>
             <td class="signature-box">

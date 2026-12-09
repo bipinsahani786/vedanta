@@ -334,10 +334,28 @@
                             <td class="px-6 py-4 align-top text-xs">
                                 @if($item->isSigned())
                                     <div class="font-bold text-gray-900">{{ $item->signer_name }}</div>
-                                    <div class="text-[11px] text-gray-500 mt-0.5">
-                                        {{ $item->signature_type === 'draw' ? 'Drawn Signature' : 'Typed Signature' }}
-                                        @if($item->signer_ip)
-                                            &bull; IP: {{ $item->signer_ip }}
+                                    <div class="text-[11px] text-gray-500 mt-0.5 space-y-0.5">
+                                        <div>
+                                            {{ match($item->signature_type) { 'draw' => 'Drawn Signature', 'upload' => 'Uploaded Signature', default => 'Typed Signature' } }}
+                                            @if($item->signer_ip)
+                                                &bull; IP: {{ $item->signer_ip }}
+                                            @endif
+                                        </div>
+                                        @if($item->latitude !== null && $item->longitude !== null)
+                                            <div>
+                                                <a href="https://maps.google.com/?q={{ $item->latitude }},{{ $item->longitude }}" target="_blank"
+                                                   class="text-blue-600 hover:underline font-medium">
+                                                    <i class="fas fa-map-marker-alt mr-0.5"></i> {{ number_format((float) $item->latitude, 5) }}, {{ number_format((float) $item->longitude, 5) }}
+                                                </a>
+                                            </div>
+                                        @endif
+                                        @if(!empty($item->live_photo_path))
+                                            <div>
+                                                <a href="{{ \Illuminate\Support\Facades\Storage::url($item->live_photo_path) }}" target="_blank"
+                                                   class="inline-flex items-center gap-1 text-emerald-700 hover:underline font-semibold">
+                                                    <i class="fas fa-camera"></i> View Live Photo
+                                                </a>
+                                            </div>
                                         @endif
                                     </div>
                                 @else

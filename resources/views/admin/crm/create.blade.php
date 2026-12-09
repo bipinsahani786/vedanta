@@ -274,10 +274,10 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-blue-50/30 p-6 rounded-xl border border-blue-100">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Select Subscription Plan <span class="text-red-500">*</span></label>
-                    <select name="plan_type" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">Select Plan</option>
-                        <option value="standard" {{ old('plan_type') == 'standard' ? 'selected' : '' }}>Standard Plan (₹500)</option>
-                        <option value="premium" {{ old('plan_type') == 'premium' ? 'selected' : '' }}>Premium Plan (₹1000)</option>
+                    <select name="plan_type" id="plan_type_select" required class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="" data-price="">Select Plan</option>
+                        <option value="standard" data-price="500" {{ old('plan_type') == 'standard' ? 'selected' : '' }}>Standard Plan (₹500)</option>
+                        <option value="premium" data-price="1000" {{ old('plan_type') == 'premium' ? 'selected' : '' }}>Premium Plan (₹1000)</option>
                     </select>
                 </div>
                 <div>
@@ -292,11 +292,101 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Amount Collected (₹) <span class="text-red-500">*</span></label>
-                    <input type="number" name="payment_amount" value="{{ old('payment_amount') }}" required min="0" placeholder="e.g. 500" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500">
+                    <input type="number" name="payment_amount" id="payment_amount_input" value="{{ old('payment_amount') }}" required min="0" step="0.01" placeholder="e.g. 500" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500">
+                    <p id="plan-price-hint" class="text-[11px] text-gray-500 mt-1">Auto-fills on plan selection (editable if partial/₹0).</p>
                 </div>
                 <div class="md:col-span-3">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Payment Notes (Optional)</label>
                     <input type="text" name="payment_notes" value="{{ old('payment_notes') }}" placeholder="e.g. Received via GPay, Transaction ID XXXXX..." class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 6: Old / Already Placed Customer Placement & Service Charge -->
+        <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-2 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900">6. Old Customer Placement &amp; Service Charge Record <span class="text-xs font-normal text-gray-500">(Optional)</span></h3>
+                    <p class="text-xs text-gray-500">Enable this if onboarding an existing/offline placed candidate to record their job placement and service charge invoice/payment.</p>
+                </div>
+                <label class="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer select-none">
+                    <input type="checkbox" name="has_placement_record" id="has_placement_record" value="1"
+                           {{ old('has_placement_record') ? 'checked' : '' }}
+                           class="h-4 w-4 rounded border-amber-400 text-blue-600 focus:ring-blue-500">
+                    <span class="text-xs font-bold text-amber-900">Candidate is Already Placed (Record Job &amp; Service Charge)</span>
+                </label>
+            </div>
+
+            <div id="placement-record-fields" class="{{ old('has_placement_record') ? '' : 'hidden' }} bg-amber-50/30 p-6 rounded-xl border border-amber-200 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Select Platform Job (If Listed)</label>
+                        <select name="placement_job_post_id" id="placement_job_post_id" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option value="">Offline / Old School (Not listed on platform)</option>
+                            @foreach($jobs ?? [] as $jobOption)
+                                <option value="{{ $jobOption->id }}" {{ old('placement_job_post_id') == $jobOption->id ? 'selected' : '' }}>
+                                    {{ $jobOption->title ?: 'Job' }} — {{ $jobOption->school_name ?: 'School' }}{{ $jobOption->job_code ? ' (' . $jobOption->job_code . ')' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="text-[11px] text-gray-500 mt-1">Leave as "Offline / Old School" if this placement happened before/outside the portal.</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Joining / Placement Date</label>
+                        <input type="date" name="placement_date" value="{{ old('placement_date') }}" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                </div>
+
+                <div id="offline-school-fields" class="grid grid-cols-1 md:grid-cols-2 gap-6 {{ old('placement_job_post_id') ? 'hidden' : '' }}">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Placed School / Organization Name <span class="text-red-500">*</span></label>
+                        <input type="text" name="placement_school_name" id="placement_school_name" value="{{ old('placement_school_name') }}" placeholder="e.g. Delhi Public School, Patna" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Placed Job Role / Designation <span class="text-red-500">*</span></label>
+                        <input type="text" name="placement_job_title" id="placement_job_title" value="{{ old('placement_job_title') }}" placeholder="e.g. PGT Mathematics" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 pt-2 border-t border-amber-200/70">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Service Charge Amount (₹) <span class="text-red-500">*</span></label>
+                        <input type="number" name="service_charge_amount" id="service_charge_amount" value="{{ old('service_charge_amount') }}" min="0" step="0.01" placeholder="e.g. 10000" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Service Charge Status <span class="text-red-500">*</span></label>
+                        <select name="service_charge_status" id="service_charge_status" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option value="pending" {{ old('service_charge_status', 'pending') == 'pending' ? 'selected' : '' }}>Pending (Due)</option>
+                            <option value="paid" {{ old('service_charge_status') == 'paid' ? 'selected' : '' }}>Paid (Already Collected)</option>
+                            <option value="overdue" {{ old('service_charge_status') == 'overdue' ? 'selected' : '' }}>Overdue</option>
+                        </select>
+                    </div>
+                    <div id="sc-due-date-wrap" class="{{ old('service_charge_status') === 'paid' ? 'hidden' : '' }}">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Invoice Due Date</label>
+                        <input type="date" name="service_charge_due_date" value="{{ old('service_charge_due_date', now()->addDays(7)->toDateString()) }}" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                    <div id="sc-late-fee-wrap" class="{{ old('service_charge_status') === 'paid' ? 'hidden' : '' }}">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Late Fee (₹, Optional)</label>
+                        <input type="number" name="service_charge_late_fee" value="{{ old('service_charge_late_fee', 0) }}" min="0" step="0.01" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                    <div id="sc-paid-mode-wrap" class="{{ old('service_charge_status') === 'paid' ? '' : 'hidden' }}">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">SC Payment Mode</label>
+                        <select name="service_charge_payment_method" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option value="CASH" {{ old('service_charge_payment_method') == 'CASH' ? 'selected' : '' }}>Cash</option>
+                            <option value="ONLINE_TRANSFER" {{ old('service_charge_payment_method') == 'ONLINE_TRANSFER' ? 'selected' : '' }}>Online Transfer (UPI/NEFT)</option>
+                            <option value="CHEQUE" {{ old('service_charge_payment_method') == 'CHEQUE' ? 'selected' : '' }}>Cheque</option>
+                            <option value="SPLIT_PAYMENT" {{ old('service_charge_payment_method') == 'SPLIT_PAYMENT' ? 'selected' : '' }}>Split Payment</option>
+                        </select>
+                    </div>
+                    <div id="sc-paid-date-wrap" class="{{ old('service_charge_status') === 'paid' ? '' : 'hidden' }}">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">SC Payment Date</label>
+                        <input type="date" name="service_charge_payment_date" value="{{ old('service_charge_payment_date', now()->toDateString()) }}" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Service Charge Remarks / Reference (Optional)</label>
+                    <input type="text" name="service_charge_notes" value="{{ old('service_charge_notes') }}" placeholder="e.g. Old placement batch 2025, balance settled via UPI / remaining due..." class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white">
                 </div>
             </div>
         </div>
@@ -365,6 +455,68 @@
                 }
             });
         }
+
+        // Auto-fill plan price when plan is selected
+        const planSelect = document.getElementById('plan_type_select');
+        const paymentAmountInput = document.getElementById('payment_amount_input');
+        if (planSelect && paymentAmountInput) {
+            planSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                const price = selectedOption ? selectedOption.getAttribute('data-price') : '';
+                if (price !== null && price !== '') {
+                    paymentAmountInput.value = price;
+                } else {
+                    paymentAmountInput.value = '';
+                }
+            });
+        }
+
+        // Toggle Old Customer Placement & Service Charge section
+        const hasPlacementCb = document.getElementById('has_placement_record');
+        const placementFields = document.getElementById('placement-record-fields');
+        const placementJobSelect = document.getElementById('placement_job_post_id');
+        const offlineSchoolFields = document.getElementById('offline-school-fields');
+        const schoolNameInput = document.getElementById('placement_school_name');
+        const jobTitleInput = document.getElementById('placement_job_title');
+        const scAmountInput = document.getElementById('service_charge_amount');
+        const scStatusSelect = document.getElementById('service_charge_status');
+        const scDueWrap = document.getElementById('sc-due-date-wrap');
+        const scLateWrap = document.getElementById('sc-late-fee-wrap');
+        const scPaidModeWrap = document.getElementById('sc-paid-mode-wrap');
+        const scPaidDateWrap = document.getElementById('sc-paid-date-wrap');
+
+        function syncPlacementUI() {
+            const enabled = hasPlacementCb && hasPlacementCb.checked;
+            if (placementFields) {
+                placementFields.classList.toggle('hidden', !enabled);
+            }
+            if (scAmountInput) scAmountInput.required = enabled;
+            if (scStatusSelect) scStatusSelect.required = enabled;
+
+            const isOfflineJob = enabled && (!placementJobSelect || !placementJobSelect.value);
+            if (offlineSchoolFields) {
+                offlineSchoolFields.classList.toggle('hidden', !isOfflineJob);
+            }
+            if (schoolNameInput) schoolNameInput.required = isOfflineJob;
+            if (jobTitleInput) jobTitleInput.required = isOfflineJob;
+
+            const isPaid = scStatusSelect && scStatusSelect.value === 'paid';
+            if (scDueWrap) scDueWrap.classList.toggle('hidden', isPaid);
+            if (scLateWrap) scLateWrap.classList.toggle('hidden', isPaid);
+            if (scPaidModeWrap) scPaidModeWrap.classList.toggle('hidden', !isPaid);
+            if (scPaidDateWrap) scPaidDateWrap.classList.toggle('hidden', !isPaid);
+        }
+
+        if (hasPlacementCb) {
+            hasPlacementCb.addEventListener('change', syncPlacementUI);
+        }
+        if (placementJobSelect) {
+            placementJobSelect.addEventListener('change', syncPlacementUI);
+        }
+        if (scStatusSelect) {
+            scStatusSelect.addEventListener('change', syncPlacementUI);
+        }
+        syncPlacementUI();
 
         // Handle File Upload UI
         const fileInputs = document.querySelectorAll('.file-input');

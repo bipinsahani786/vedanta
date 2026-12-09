@@ -1282,11 +1282,12 @@ class UserController extends Controller
         }
 
         // Store admin id in session to return later
-        $adminId = auth()->id();
-        
+        $adminId = session('impersonate_admin_id', auth()->id());
+
         Auth::login($user);
-        
+
         session()->put('impersonate_admin_id', $adminId);
+        session()->put('impersonate_return_url', route('admin.users.index'));
         session()->save();
 
         if ($user->role === 'employer') {
@@ -1309,13 +1310,15 @@ class UserController extends Controller
     {
         if (session()->has('impersonate_admin_id')) {
             $adminId = session('impersonate_admin_id');
+            $returnUrl = session('impersonate_return_url');
             $admin = User::find($adminId);
 
             if ($admin && $admin->role === 'admin') {
-                session()->forget('impersonate_admin_id');
+                session()->forget(['impersonate_admin_id', 'impersonate_return_url', 'admin_id']);
                 Auth::login($admin);
                 session()->save();
-                return redirect()->route('admin.users.index')->with('success', 'Returned to admin dashboard.');
+
+                return redirect($returnUrl ?: route('admin.users.index'))->with('success', 'Returned to admin dashboard.');
             }
         }
 

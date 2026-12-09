@@ -36,6 +36,9 @@ class StandaloneAgreementPdfService
         $logoBase64 = $this->imageToBase64(public_path('images/logo.png'));
         $adminSignBase64 = $this->imageToBase64(public_path('images/aditya_rajveer_signature.png'));
         $signatureSrc = $this->normalizeSignatureDataUri($agreement);
+        $livePhotoBase64 = (!empty($agreement->live_photo_path) && Storage::disk('public')->exists($agreement->live_photo_path))
+            ? $this->imageToBase64(Storage::disk('public')->path($agreement->live_photo_path))
+            : null;
 
         $signerName = $agreement->signer_name ?: ($agreement->recipient_name ?: $agreement->recipient_email);
         $sentDateTime = StandaloneAgreement::formatIst($agreement->sent_at) ?: 'N/A';
@@ -49,6 +52,7 @@ class StandaloneAgreementPdfService
             'logoBase64' => $logoBase64,
             'adminSignBase64' => $adminSignBase64,
             'signatureSrc' => $signatureSrc,
+            'livePhotoBase64' => $livePhotoBase64,
         ])
             ->setPaper('a4', 'portrait')
             ->setOptions([
@@ -87,7 +91,18 @@ class StandaloneAgreementPdfService
 
     private function normalizeSignatureDataUri(StandaloneAgreement $agreement): ?string
     {
-        if ($agreement->signature_type !== 'draw' || empty($agreement->signature_data)) {
+        if (empty($agreement->signature_data)) {
+            return null;
+        }
+
+        if ($agreement->signature_type === 'upload') {
+            $path = trim((string) $agreement->signature_data);
+            return Storage::disk('public')->exists($path)
+                ? $this->imageToBase64(Storage::disk('public')->path($path))
+                : null;
+        }
+
+        if ($agreement->signature_type !== 'draw') {
             return null;
         }
 

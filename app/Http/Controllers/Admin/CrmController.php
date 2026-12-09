@@ -59,12 +59,15 @@ class CrmController extends Controller
         $qualifications = Qualification::all();
         $states = State::where('is_active', true)->get();
         $cities = City::where('is_active', true)->get();
+        $jobs = JobPost::orderByDesc('created_at')->get(['id', 'title', 'school_name', 'status']);
 
-        return view('admin.crm.create', compact('categories', 'subjects', 'qualifications', 'states', 'cities'));
+        return view('admin.crm.create', compact('categories', 'subjects', 'qualifications', 'states', 'cities', 'jobs'));
     }
 
     public function store(Request $request)
     {
+        $hasPlacement = $request->boolean('has_placement_record');
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -85,7 +88,7 @@ class CrmController extends Controller
             'residential_preference' => 'nullable|string',
             'availability_to_join' => 'nullable|string',
             'current_school' => 'nullable|string',
-            'plan_type' => 'required|string',
+            'plan_type' => 'required|in:standard,premium',
             'payment_method' => 'required|string',
             'payment_amount' => 'required|numeric|min:0',
             'payment_notes' => 'nullable|string',
@@ -95,7 +98,30 @@ class CrmController extends Controller
             'salary_slip' => 'nullable|mimes:pdf,jpg,png,jpeg|max:5120',
             'offer_letter' => 'nullable|mimes:pdf,jpg,png,jpeg|max:5120',
             'agreement_pdf' => 'nullable|mimes:pdf|max:5120',
+            'has_placement_record' => 'nullable|boolean',
+            'placement_job_post_id' => 'nullable|exists:job_posts,id',
+            'placement_school_name' => 'nullable|string|max:255',
+            'placement_job_title' => 'nullable|string|max:255',
+            'placement_date' => 'nullable|date',
+            'service_charge_amount' => $hasPlacement ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
+            'service_charge_status' => $hasPlacement ? 'required|in:pending,paid,overdue' : 'nullable|in:pending,paid,overdue',
+            'service_charge_due_date' => 'nullable|date',
+            'service_charge_late_fee' => 'nullable|numeric|min:0',
+            'service_charge_payment_method' => 'nullable|string|max:50',
+            'service_charge_payment_date' => 'nullable|date',
+            'service_charge_notes' => 'nullable|string|max:1000',
         ]);
+
+        if (
+            $hasPlacement
+            && empty($request->placement_job_post_id)
+            && trim((string) $request->placement_school_name) === ''
+            && trim((string) $request->placement_job_title) === ''
+        ) {
+            return back()->withInput()->withErrors([
+                'placement_school_name' => 'Please select a platform job or enter the school/job details for the placement record.',
+            ]);
+        }
 
         try {
             // Handle File Uploads first (outside DB transaction — filesystem operations cannot be rolled back)
@@ -112,10 +138,14 @@ class CrmController extends Controller
             }
             $otherQualsStr = implode(', ', array_unique(array_filter(array_map('trim', $otherQualsArray))));
 
-            // BUG FIX: Only mark fee as paid when actual money (amount > 0) was collected.
-            // Previously this was always true, giving free access even on ₹0 entries.
-            $isFeePaid = (float) $request->payment_amount > 0;
-            $paymentId = $isFeePaid ? ($request->payment_method . '-ADMIN-' . strtoupper(uniqid())) : null;
+            $planAmount = (float) $request->payment_amount;
+            $initialFeePaid = $planAmount > 0;
+            $isStandard = $request->plan_type === 'standard';
+            $isFeePaid = $initialFeePaid && (! $isStandard || $planAmount >= 1000);
+            $planPendingAmount = ($isStandard && $initialFeePaid && $planAmount < 1000)
+                ? max(0, 500 - max(0, $planAmount - 500))
+                : 0;
+            $paymentId = $initialFeePaid ? ($request->payment_method . '-ADMIN-' . strtoupper(uniqid())) : null;
 
             $user = null;
 
@@ -125,7 +155,7 @@ class CrmController extends Controller
                 $request, &$user,
                 $resumePath, $profilePhotoPath, $livePhotoPath,
                 $salarySlipPath, $offerLetterPath, $agreementPdfPath,
-                $otherQualsStr, $isFeePaid, $paymentId
+                $otherQualsStr, $initialFeePaid, $isFeePaid, $planPendingAmount, $planAmount, $paymentId, $hasPlacement
             ) {
                 // 1. Create User
                 $user = User::create([
@@ -137,8 +167,13 @@ class CrmController extends Controller
                     'email_verified_at' => now(),
                 ]);
 
+                $scAmount = $hasPlacement ? (float) $request->service_charge_amount : 0.0;
+                $scStatus = $hasPlacement ? (string) $request->service_charge_status : 'pending';
+                $scLateFee = ($hasPlacement && $scStatus !== 'paid') ? (float) ($request->service_charge_late_fee ?? 0) : 0.0;
+                $scPendingAmount = ($hasPlacement && $scStatus !== 'paid') ? ($scAmount + $scLateFee) : 0.0;
+
                 // 2. Create Candidate Profile
-                CandidateProfile::create([
+                $profile = CandidateProfile::create([
                     'user_id'                  => $user->id,
                     'gender'                   => $request->gender,
                     'date_of_birth'            => $request->date_of_birth,
@@ -166,13 +201,16 @@ class CrmController extends Controller
 
                     // Payment-aware fields: only truthy when money was actually collected
                     'is_profile_complete'        => true,
+                    'initial_fee_paid'           => $initialFeePaid,
                     'is_fee_paid'                => $isFeePaid,
-                    'paid_amount'                => $isFeePaid ? (float) $request->payment_amount : 0,
+                    'paid_amount'                => $initialFeePaid ? $planAmount : 0,
+                    'pending_amount'             => $planPendingAmount + $scPendingAmount,
                     'plan_type'                  => $request->plan_type,
                     'total_allowed_applications' => $request->plan_type === 'standard' ? 2 : 3,
-                    'plan_started_at'            => $isFeePaid ? now() : null,
+                    'plan_started_at'            => $initialFeePaid ? now() : null,
                     'payment_id'                 => $paymentId,
-                    'registration_completed_at'  => $isFeePaid ? now() : null,
+                    'registration_completed_at'  => $initialFeePaid ? now() : null,
+                    'placed_status'              => $hasPlacement ? 'placed' : null,
 
                     'is_terms_agreed'     => true,
                     'is_agreement_signed' => $request->has('is_agreement_signed') ? $request->boolean('is_agreement_signed') : true,
@@ -180,20 +218,81 @@ class CrmController extends Controller
                 ]);
 
                 // 3. Create Payment Transaction ONLY when actual money was collected (amount > 0).
-                // BUG FIX: Previously a ₹0 "success" transaction was always inserted.
-                if ($isFeePaid) {
+                if ($initialFeePaid) {
                     PaymentTransaction::create([
                         'candidate_id'     => $user->id,
                         'transaction_id'   => $paymentId,
-                        'amount'           => $request->payment_amount,
+                        'amount'           => $planAmount,
                         'type'             => 'registration_fee',
                         'status'           => 'success',
                         'gateway_response' => [
                             'note'           => 'Manually collected by Admin',
                             'admin_notes'    => $request->payment_notes,
                             'payment_method' => $request->payment_method,
+                            'plan_type'      => $request->plan_type,
                         ],
                     ]);
+                }
+
+                // 4. Optional Old / Offline Customer Placement & Service Charge Record
+                if ($hasPlacement) {
+                    $jobApplication = null;
+                    $invoiceDescParts = [];
+
+                    if ($request->filled('placement_job_post_id')) {
+                        $jobPost = JobPost::find($request->placement_job_post_id);
+                        if ($jobPost) {
+                            $jobApplication = JobApplication::create([
+                                'job_post_id'  => $jobPost->id,
+                                'candidate_id' => $user->id,
+                                'status'       => 'hired',
+                                'match_score'  => 100,
+                            ]);
+                            $invoiceDescParts[] = trim(($jobPost->title ?: 'Placement') . ($jobPost->school_name ? ' at ' . $jobPost->school_name : ''));
+                        }
+                    } else {
+                        $roleLabel = trim((string) $request->placement_job_title) ?: 'Placed Role';
+                        $schoolLabel = trim((string) $request->placement_school_name);
+                        $invoiceDescParts[] = 'Old Placement: ' . $roleLabel . ($schoolLabel !== '' ? ' at ' . $schoolLabel : '');
+                    }
+
+                    if ($request->filled('service_charge_notes')) {
+                        $invoiceDescParts[] = trim((string) $request->service_charge_notes);
+                    }
+
+                    $dueDate = $request->service_charge_due_date
+                        ?: ($request->placement_date ?: now()->addDays(7)->toDateString());
+                    $paidAt = $scStatus === 'paid'
+                        ? ($request->service_charge_payment_date ? Carbon::parse($request->service_charge_payment_date) : now())
+                        : null;
+
+                    $invoice = ServiceChargeInvoice::create([
+                        'candidate_id'       => $user->id,
+                        'job_application_id' => $jobApplication?->id,
+                        'amount'             => $scAmount,
+                        'late_fee'           => $scLateFee,
+                        'due_date'           => $dueDate,
+                        'status'             => $scStatus,
+                        'description'        => mb_substr(implode(' — ', array_filter($invoiceDescParts)), 0, 255),
+                        'payment_date'       => $paidAt,
+                    ]);
+
+                    if ($scStatus === 'paid' && $scAmount > 0) {
+                        PaymentTransaction::create([
+                            'candidate_id'     => $user->id,
+                            'transaction_id'   => 'MANUAL_SC_' . $invoice->id,
+                            'amount'           => $scAmount,
+                            'type'             => 'placement_fee',
+                            'status'           => 'success',
+                            'gateway_response' => [
+                                'note'           => 'Old customer / manual onboarding service charge recorded by Admin',
+                                'invoice_id'     => $invoice->id,
+                                'payment_mode'   => $request->service_charge_payment_method ?: 'CASH',
+                                'admin_notes'    => $request->service_charge_notes,
+                                'placement_date' => $request->placement_date,
+                            ],
+                        ]);
+                    }
                 }
             });
 
@@ -205,9 +304,9 @@ class CrmController extends Controller
                 // Proceed without breaking if email fails
             }
 
-            $successMsg = $isFeePaid
-                ? 'Candidate manually onboarded successfully and welcome email sent.'
-                : 'Candidate profile created. Note: No payment recorded as amount was zero or not provided.';
+            $successMsg = $initialFeePaid
+                ? 'Candidate manually onboarded successfully' . ($hasPlacement ? ' with placement & service charge record.' : ' and welcome email sent.')
+                : 'Candidate profile created' . ($hasPlacement ? ' with placement & service charge record.' : '. Note: No plan payment recorded as amount was zero.');
 
             return redirect()->route('admin.crm.show', $user->id)->with('success', $successMsg);
 
@@ -536,7 +635,9 @@ class CrmController extends Controller
             'pending_profile', 'incomplete_profile' => $query->whereDoesntHave('profile', fn ($q) => $q->withCompletedDetails()),
             'active_paid' => $query->whereHas('profile', fn ($q) => $q->where('is_fee_paid', true)),
             'signed' => $query->whereHas('profile', fn ($q) => $q->where('is_fee_paid', false)->where('is_agreement_signed', true)),
-            'pending_dues' => $query->whereHas('profile', fn ($q) => $q->where('pending_amount', '>', 0)),
+            'pending_plan_dues' => $query->withPendingPlanDues(),
+            'pending_service_charge_dues' => $query->withPendingServiceChargeDues(),
+            'pending_dues' => $query->withAnyPendingDues(),
             'incomplete' => $query->whereDoesntHave('profile', function ($pq) {
                 $pq->where('is_fee_paid', true)
                     ->orWhere(function ($q2) {
@@ -569,6 +670,22 @@ class CrmController extends Controller
         // Analytics based on base query (before status filter)
         $onboardingSummary = CandidateProfile::onboardingSummary($baseQuery);
         $hasSchoolCols = Schema::hasColumn('candidate_profiles', 'school_discovery_visible');
+        $pendingPlanDuesUsers = (clone $baseQuery)
+            ->withPendingPlanDues()
+            ->with([
+                'profile:id,user_id,plan_type,initial_fee_paid,is_fee_paid,paid_amount,pending_amount',
+                'serviceChargeInvoices' => fn ($q) => $q->unpaid(),
+            ])
+            ->get(['users.id']);
+
+        $pendingServiceChargeDuesUsers = (clone $baseQuery)
+            ->withPendingServiceChargeDues()
+            ->with([
+                'profile:id,user_id,plan_type,initial_fee_paid,is_fee_paid,paid_amount,pending_amount',
+                'serviceChargeInvoices' => fn ($q) => $q->unpaid(),
+            ])
+            ->get(['users.id']);
+
         $stats = [
             'total' => $onboardingSummary['total'],
             'onboarding_complete' => $onboardingSummary['completed'],
@@ -582,9 +699,11 @@ class CrmController extends Controller
             'signed' => (clone $baseQuery)->whereHas('profile', function ($q) {
                 $q->where('is_fee_paid', false)->where('is_agreement_signed', true);
             })->count(),
-            'pending_dues' => (clone $baseQuery)->whereHas('profile', function ($q) {
-                $q->where('pending_amount', '>', 0);
-            })->count(),
+            'pending_plan_dues' => $pendingPlanDuesUsers->count(),
+            'pending_plan_dues_amount' => (float) $pendingPlanDuesUsers->sum(fn ($u) => $u->duesBreakdown()['plan_due']),
+            'pending_service_charge_dues' => $pendingServiceChargeDuesUsers->count(),
+            'pending_service_charge_dues_amount' => (float) $pendingServiceChargeDuesUsers->sum(fn ($u) => $u->duesBreakdown()['service_charge_due']),
+            'pending_dues' => (clone $baseQuery)->withAnyPendingDues()->count(),
             'school_visible' => $hasSchoolCols
                 ? (clone $baseQuery)->whereHas('profile', fn ($q) => $q->where('school_discovery_visible', true))->count()
                 : 0,
@@ -604,6 +723,7 @@ class CrmController extends Controller
                 'profile.preferredCity',
                 'referredBy',
                 'latestFollowUp',
+                'serviceChargeInvoices' => fn ($q) => $q->unpaid(),
                 'applications.jobPost',
                 'applications' => function ($q) {
                     $q->where('status', 'hired');
@@ -660,6 +780,8 @@ class CrmController extends Controller
             ->orderByDesc('id')
             ->get();
         $invoices = ServiceChargeInvoice::where('candidate_id', $id)->with('jobApplication.jobPost')->orderBy('created_at', 'desc')->get();
+        $candidate->setRelation('serviceChargeInvoices', $invoices);
+        $duesBreakdown = $candidate->duesBreakdown();
         $rating = CandidateRating::where('candidate_id', $id)->first();
         $payments = PaymentTransaction::where('candidate_id', $id)->where('status', 'success')->get();
 
@@ -798,7 +920,7 @@ class CrmController extends Controller
                 ->get()
             : collect();
 
-        return view('admin.crm.show', compact('candidate', 'followUps', 'invoices', 'payments', 'rating', 'history', 'availableJobs', 'emailTemplates', 'accessRequests', 'sharingFiles', 'candidateSharingEntries'));
+        return view('admin.crm.show', compact('candidate', 'followUps', 'invoices', 'duesBreakdown', 'payments', 'rating', 'history', 'availableJobs', 'emailTemplates', 'accessRequests', 'sharingFiles', 'candidateSharingEntries'));
     }
 
     public function uploadAgreement(Request $request, $id)
@@ -1375,15 +1497,21 @@ class CrmController extends Controller
     {
         $candidate = User::where('role', 'candidate')->findOrFail($id);
 
-        // Store admin id in session so they can switch back if needed (optional)
-        session(['admin_id' => auth()->id()]);
+        if (! $candidate->is_active) {
+            return back()->with('error', 'Cannot impersonate an inactive candidate.');
+        }
+
+        $adminId = session('impersonate_admin_id', auth()->id());
 
         Auth::login($candidate);
+        session()->put('impersonate_admin_id', $adminId);
+        session()->put('impersonate_return_url', route('admin.crm.show', $candidate->id));
         session()->flash('candidate_just_logged_in', true);
         session([
             'candidate_pending_incomplete_modal' => true,
             'candidate_pending_upgrade_modal' => true,
         ]);
+        session()->save();
 
         return redirect()->route('candidate.dashboard');
     }

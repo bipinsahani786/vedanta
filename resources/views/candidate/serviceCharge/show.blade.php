@@ -391,10 +391,10 @@
                                 </td>
                                 <td class="py-3.5">
                                     <div class="font-bold text-white">
-                                        {{ $inv->jobApplication?->jobPost?->title ?? 'Placement Service Charge' }}
+                                        {{ $inv->jobApplication?->jobPost?->title ?? ($inv->description ?: 'Placement Service Charge') }}
                                     </div>
                                     <div class="text-[11px] text-slate-400">
-                                        {{ $inv->jobApplication?->jobPost?->school_name ?? 'Educational Institution' }}
+                                        {{ $inv->jobApplication?->jobPost?->school_name ?? ($inv->description ? 'Recorded Placement' : 'Educational Institution') }}
                                     </div>
                                 </td>
                                 <td class="py-3.5 text-slate-300">

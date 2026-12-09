@@ -45,28 +45,35 @@
 @endif
 
 {{-- Analytics Cards --}}
-<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-    <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === null ? 'border-blue-500 shadow-md ring-1 ring-blue-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-blue-500 transition-all">
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+    <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}" class="bg-card-bg border {{ request('status') === null ? 'border-blue-500 shadow-md ring-1 ring-blue-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-blue-500 transition-all text-center">
         <div class="absolute inset-0 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Total Candidates</p>
         <h4 class="text-2xl font-extrabold text-blue-500 relative z-10">{{ $stats['total'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'active_paid', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'active_paid' ? 'border-green-500 shadow-md ring-1 ring-green-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-green-500 transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'active_paid', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'active_paid' ? 'border-green-500 shadow-md ring-1 ring-green-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-green-500 transition-all text-center">
         <div class="absolute inset-0 bg-green-500/5 group-hover:bg-green-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Active / Paid</p>
         <h4 class="text-2xl font-extrabold text-green-500 relative z-10">{{ $stats['active_paid'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'pending_dues', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'pending_dues' ? 'border-rose-500 shadow-md ring-1 ring-rose-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-rose-500 transition-all">
-        <div class="absolute inset-0 bg-rose-500/5 group-hover:bg-rose-500/10 transition-colors"></div>
-        <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Pending Dues</p>
-        <h4 class="text-2xl font-extrabold text-rose-500 relative z-10">{{ $stats['pending_dues'] }}</h4>
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'pending_plan_dues', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'pending_plan_dues' ? 'border-amber-500 shadow-md ring-1 ring-amber-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-amber-500 transition-all text-center">
+        <div class="absolute inset-0 bg-amber-500/5 group-hover:bg-amber-500/10 transition-colors"></div>
+        <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Plan Dues</p>
+        <h4 class="text-2xl font-extrabold text-amber-500 relative z-10">{{ $stats['pending_plan_dues'] ?? 0 }}</h4>
+        <span class="text-[10px] font-bold text-amber-600/80 mt-0.5 relative z-10">₹{{ number_format($stats['pending_plan_dues_amount'] ?? 0) }}</span>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'signed', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'signed' ? 'border-accent-blue shadow-md ring-1 ring-accent-blue' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-accent-blue transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'pending_service_charge_dues', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'pending_service_charge_dues' ? 'border-rose-500 shadow-md ring-1 ring-rose-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-rose-500 transition-all text-center">
+        <div class="absolute inset-0 bg-rose-500/5 group-hover:bg-rose-500/10 transition-colors"></div>
+        <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Service Charge Dues</p>
+        <h4 class="text-2xl font-extrabold text-rose-500 relative z-10">{{ $stats['pending_service_charge_dues'] ?? 0 }}</h4>
+        <span class="text-[10px] font-bold text-rose-600/80 mt-0.5 relative z-10">₹{{ number_format($stats['pending_service_charge_dues_amount'] ?? 0) }}</span>
+    </a>
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'signed', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'signed' ? 'border-accent-blue shadow-md ring-1 ring-accent-blue' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-accent-blue transition-all text-center">
         <div class="absolute inset-0 bg-accent-blue/5 group-hover:bg-accent-blue/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Signed Agreement</p>
         <h4 class="text-2xl font-extrabold text-accent-blue relative z-10">{{ $stats['signed'] }}</h4>
     </a>
-    <a href="{{ request()->fullUrlWithQuery(['status' => 'incomplete', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'incomplete' ? 'border-red-500 shadow-md ring-1 ring-red-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-red-500 transition-all">
+    <a href="{{ request()->fullUrlWithQuery(['status' => 'incomplete', 'page' => null]) }}" class="bg-card-bg border {{ request('status') === 'incomplete' ? 'border-red-500 shadow-md ring-1 ring-red-500' : 'border-card-border' }} rounded-xl p-4 shadow-sm flex flex-col items-center justify-center relative overflow-hidden group hover:border-red-500 transition-all text-center">
         <div class="absolute inset-0 bg-red-500/5 group-hover:bg-red-500/10 transition-colors"></div>
         <p class="text-[10px] text-text-dark/60 font-bold uppercase tracking-wider mb-1 relative z-10">Incomplete</p>
         <h4 class="text-2xl font-extrabold text-red-500 relative z-10">{{ $stats['incomplete'] }}</h4>
@@ -181,7 +188,9 @@
                     <option value="pending_profile" {{ $normalizedStatus === 'pending_profile' ? 'selected' : '' }}>Incomplete Profile Details</option>
                     <option value="pending_agreement" {{ $normalizedStatus === 'pending_agreement' ? 'selected' : '' }}>Unsigned Agreement</option>
                     <option value="pending_fee" {{ $normalizedStatus === 'pending_fee' ? 'selected' : '' }}>Unpaid Payment / Fee</option>
-                    <option value="pending_dues" {{ $normalizedStatus === 'pending_dues' ? 'selected' : '' }}>Pending Service Charge Dues</option>
+                    <option value="pending_plan_dues" {{ $normalizedStatus === 'pending_plan_dues' ? 'selected' : '' }}>Pending Plan Dues (Standard Balance)</option>
+                    <option value="pending_service_charge_dues" {{ $normalizedStatus === 'pending_service_charge_dues' ? 'selected' : '' }}>Pending Service Charge Dues (Placement)</option>
+                    <option value="pending_dues" {{ $normalizedStatus === 'pending_dues' ? 'selected' : '' }}>All Pending Dues (Plan + Service Charge)</option>
                     <option value="pending" {{ $normalizedStatus === 'pending' ? 'selected' : '' }}>Onboarding Pending (Any Missing Step)</option>
                     <option value="completed" {{ $normalizedStatus === 'completed' ? 'selected' : '' }}>Onboarding Complete</option>
                     <option value="active_paid" {{ $normalizedStatus === 'active_paid' ? 'selected' : '' }}>Active / Paid Plan</option>
@@ -289,6 +298,7 @@
                     $cardPhotoUrl = $cardPhotoPath ? Storage::url($cardPhotoPath) : '';
                     $cardUploadUrl = route('admin.crm.candidate.photo', $candidate->id);
                     $isDone = $cp && $cp->isRegistrationCompleted();
+                    $cardDues = $candidate->duesBreakdown();
                 @endphp
                 <div class="rounded-2xl border border-card-border bg-secondary-bg/40 p-5 flex flex-col justify-between gap-4 hover:border-accent-blue/50 transition-all shadow-sm">
                     <div>
@@ -347,6 +357,20 @@
                             <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Qualification</span><span class="font-medium text-text-main">{{ $cp?->highestQualification?->name ?? 'N/A' }}</span></div>
                             <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Exp / Plan</span><span class="font-medium text-text-main">{{ $cp?->experience_years ?? 0 }} yrs · {{ $cp?->plan_type ? ucfirst($cp->plan_type) : 'Unpaid' }}</span></div>
                         </div>
+                        @if($cardDues['plan_due'] > 0 || $cardDues['service_charge_due'] > 0)
+                            <div class="mt-2.5 flex flex-wrap gap-1.5">
+                                @if($cardDues['plan_due'] > 0)
+                                    <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 border border-amber-500/20 text-[10px] font-bold">
+                                        <i class="fas fa-layer-group mr-1"></i>Plan Due: ₹{{ number_format($cardDues['plan_due']) }}
+                                    </span>
+                                @endif
+                                @if($cardDues['service_charge_due'] > 0)
+                                    <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] font-bold">
+                                        <i class="fas fa-file-invoice-dollar mr-1"></i>Service Charge Due: ₹{{ number_format($cardDues['service_charge_due']) }}
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
                         @if($candidate->latestFollowUp)
                             @php $cardFu = $candidate->latestFollowUp; @endphp
                             <div class="mt-2.5 px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between gap-2 {{ $cardFu->status === 'closed' ? 'bg-emerald-500/10 text-emerald-400' : ($cardFu->is_due ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/10 text-amber-400') }}">
@@ -502,11 +526,19 @@
                                     @endif
                                 </div>
                             @endif
-                            @if($candidate->profile && $candidate->profile->plan_type === 'standard' && !$candidate->profile->is_fee_paid)
-                                <div class="mt-2">
-                                    <span class="bg-red-500/10 text-red-500 px-2 py-0.5 rounded flex items-center gap-1 text-[10px] font-bold w-max" title="Standard Plan Placement Fee Pending">
-                                        <i class="fas fa-exclamation-triangle"></i> ₹500 Due
-                                    </span>
+                            @php $rowDues = $candidate->duesBreakdown(); @endphp
+                            @if($rowDues['plan_due'] > 0 || $rowDues['service_charge_due'] > 0)
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    @if($rowDues['plan_due'] > 0)
+                                        <span class="bg-amber-500/10 text-amber-600 border border-amber-500/20 px-2 py-0.5 rounded inline-flex items-center gap-1 text-[10px] font-bold w-max" title="Standard Plan Remaining Balance">
+                                            <i class="fas fa-layer-group"></i> Plan Due: ₹{{ number_format($rowDues['plan_due']) }}
+                                        </span>
+                                    @endif
+                                    @if($rowDues['service_charge_due'] > 0)
+                                        <span class="bg-rose-500/10 text-rose-500 border border-rose-500/20 px-2 py-0.5 rounded inline-flex items-center gap-1 text-[10px] font-bold w-max" title="Pending Placement Service Charge Invoice">
+                                            <i class="fas fa-file-invoice-dollar"></i> Service Charge Due: ₹{{ number_format($rowDues['service_charge_due']) }}
+                                        </span>
+                                    @endif
                                 </div>
                             @endif
                         </div>
@@ -581,6 +613,8 @@
                     @endphp
                     @if($hired->count() > 0)
                         <span class="text-green-400 font-bold bg-green-500/10 px-2.5 py-1 rounded-lg text-xs">{{ $hired->count() }} Role(s)</span>
+                    @elseif($candidate->profile?->placed_status === 'placed')
+                        <span class="text-green-400 font-bold bg-green-500/10 px-2.5 py-1 rounded-lg text-xs">Placed (Offline)</span>
                     @else
                         <span class="text-text-dark/30 text-xs font-semibold">None</span>
                     @endif
