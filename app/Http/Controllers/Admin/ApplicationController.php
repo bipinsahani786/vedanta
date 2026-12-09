@@ -242,6 +242,23 @@ class ApplicationController extends Controller
                     auth()->id()
                 );
             }
+
+            $krayaStage = null;
+            if ($isNewSchedule || $isRescheduled) {
+                $krayaStage = 'Interview scheduled';
+            } elseif ($status !== $oldStatus) {
+                $krayaStage = match ($status) {
+                    'shortlisted' => 'Forwarded to school',
+                    'interviewed' => 'Interview scheduled',
+                    'hold' => 'Application on hold',
+                    'hired' => 'Hired',
+                    'rejected' => 'rejected',
+                    default => null,
+                };
+            }
+            if ($krayaStage !== null) {
+                app(\App\Services\KrayaService::class)->syncStage($waCandidate, $krayaStage, 'Application Status Update');
+            }
         }
     }
 

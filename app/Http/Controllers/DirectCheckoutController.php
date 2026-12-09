@@ -93,7 +93,7 @@ class DirectCheckoutController extends Controller
                         $cleanPhone,
                         $cleanEmail,
                         'Direct Plan Checkout (' . ucfirst($planType) . ' ₹' . $amount . ')',
-                        ['source' => 'Pricing Direct Checkout', 'plan_type' => $planType]
+                        ['source' => 'Pricing Direct Checkout', 'plan_type' => $planType, 'stage' => 'Registration Plan Payment Pending']
                     );
                 } catch (\Throwable $e) {
                     Log::warning('Kraya lead sync warning during direct checkout: ' . $e->getMessage());

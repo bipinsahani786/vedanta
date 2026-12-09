@@ -306,6 +306,11 @@ class CrmController extends Controller
                 // Proceed without breaking if email fails
             }
 
+            $manualStage = ($hasPlacement && ($request->service_charge_status ?? 'pending') !== 'paid')
+                ? 'Service Charge Pending'
+                : 'Existing Candidate';
+            app(\App\Services\KrayaService::class)->syncStage($user, $manualStage, 'Admin Manual Onboarding');
+
             $successMsg = $initialFeePaid
                 ? 'Candidate manually onboarded successfully' . ($hasPlacement ? ' with placement & service charge record.' : ' and welcome email sent.')
                 : 'Candidate profile created' . ($hasPlacement ? ' with placement & service charge record.' : '. Note: No plan payment recorded as amount was zero.');
@@ -1182,6 +1187,7 @@ class CrmController extends Controller
 
         $candidate = User::findOrFail($id);
         $candidate->profile?->increment('pending_amount', $request->amount);
+        app(\App\Services\KrayaService::class)->syncStage($candidate, 'Service Charge Pending', 'Service Charge Invoice Generated');
 
         // Notify Candidate
         DB::table('notifications')->insert([
@@ -1259,6 +1265,7 @@ class CrmController extends Controller
 
                 $wa = app(KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('service_charge_received', $candidate->phone, $candidate->name, [$wa->firstName($candidate->name, 'Candidate')], $candidate->id, auth()->id());
+                app(\App\Services\KrayaService::class)->syncStage($candidate, 'Joined', 'Service Charge Paid (Manual)');
             }
         } elseif ($request->status !== 'paid' && $oldStatus === 'paid') {
             if ($candidate && $candidate->profile) {

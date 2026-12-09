@@ -321,6 +321,7 @@ class PaymentFulfillmentService
                 });
                 $wa = app(\App\Services\KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('service_charge_received', $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id);
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Joined', 'Service Charge Settled');
             } elseif (str_starts_with($transactionId, 'UPGRADE_')) {
                 self::sendNotification($user, 'Plan Upgraded to Premium', 'Your plan has been upgraded to Premium with 3 application slots.');
                 self::sendEmailOnce($transactionId, 'upgrade_receipt', function () use ($user, $transactionId, $amountPaid) {
@@ -328,6 +329,7 @@ class PaymentFulfillmentService
                 });
                 $wa = app(\App\Services\KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('payment_confirmed', $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id);
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Payment Verified', 'Plan Upgraded');
             } elseif (str_starts_with($transactionId, 'RENEW_BASIC_')) {
                 self::sendNotification($user, 'Plan Renewed Successfully', 'Basic Plan renewed with 2 application slots.');
                 self::sendEmailOnce($transactionId, 'renew_basic_receipt', function () use ($user, $transactionId, $amountPaid) {
@@ -335,6 +337,7 @@ class PaymentFulfillmentService
                 });
                 $wa = app(\App\Services\KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('payment_confirmed', $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id);
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Payment Verified', 'Basic Plan Renewed');
             } elseif (str_starts_with($transactionId, 'RENEW_PREMIUM_')) {
                 self::sendNotification($user, 'Plan Renewed Successfully', 'Premium Plan renewed with 3 application slots.');
                 self::sendEmailOnce($transactionId, 'renew_premium_receipt', function () use ($user, $transactionId, $amountPaid) {
@@ -342,6 +345,7 @@ class PaymentFulfillmentService
                 });
                 $wa = app(\App\Services\KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('payment_confirmed', $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id);
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Payment Verified', 'Premium Plan Renewed');
             } else {
                 $isExpiredCheck = $profile->is_plan_expired;
                 $isRenewalNotification = $isExpiredCheck && $amountPaid < 1000 && $pendingPlanType !== 'premium';
@@ -378,6 +382,7 @@ class PaymentFulfillmentService
 
                 $wa = app(\App\Services\KrayaWhatsAppService::class);
                 $wa->sendEventTemplate('payment_confirmed', $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id);
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Payment Verified', 'Registration Payment Confirmed');
             }
         } catch (\Throwable $e) {
             Log::error('Post-fulfillment notification/mail error (plan remains upgraded): '.$e->getMessage());

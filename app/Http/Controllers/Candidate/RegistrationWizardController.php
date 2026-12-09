@@ -184,6 +184,12 @@ class RegistrationWizardController extends Controller
                 $freshProfile->update(['registration_completed_at' => now()]);
             }
 
+            if ($freshProfile && ! $hasSigned) {
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Agreement Pending', 'Candidate Profile Completed');
+            } elseif ($freshProfile && ! $hasPaid) {
+                app(\App\Services\KrayaService::class)->syncStage($user, 'Registration Plan Payment Pending', 'Candidate Profile Completed');
+            }
+
             return response()->json([
                 'success' => true,
                 'is_registration_complete' => ($hasSigned && $hasPaid),
@@ -269,6 +275,10 @@ class RegistrationWizardController extends Controller
             \App\Http\Controllers\Candidate\AgreementController::ensureAgreementPdfExists($profile, true);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Step 3 agreement PDF generation warning: " . $e->getMessage());
+        }
+
+        if (! ($profile->initial_fee_paid || $profile->is_fee_paid)) {
+            app(\App\Services\KrayaService::class)->syncStage($user, 'Registration Plan Payment Pending', 'Candidate Agreement Signed');
         }
 
         // If candidate has already paid the fee, send the registration success & agreement email immediately

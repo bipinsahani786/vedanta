@@ -341,6 +341,7 @@ class HomeController extends Controller
                     'source' => 'Website WhatsApp Chat',
                     'inquiry_type' => $inquiryType,
                     'contact_lead_id' => $contactLead->id,
+                    'stage' => 'New Lead',
                 ]
             );
         } catch (\Throwable $e) {
