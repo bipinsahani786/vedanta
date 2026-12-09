@@ -117,6 +117,11 @@ class StandaloneAgreementController extends Controller
                 ->with('warning', "Agreement {$agreement->agreement_code} was created, but email delivery failed ({$e->getMessage()}). You can copy the signing link below or click Resend.");
         }
 
+        if (! empty($agreement->recipient_phone)) {
+            $wa = app(\App\Services\KrayaWhatsAppService::class);
+            $wa->sendEventTemplate('standalone_agreement_sent', $agreement->recipient_phone, $agreement->recipient_name, [$wa->firstName($agreement->recipient_name, 'Candidate')], null, auth()->id());
+        }
+
         return redirect()
             ->route('admin.standalone-agreements.index', ['highlight' => $agreement->id])
             ->with('success', "Agreement link ({$agreement->agreement_code}) sent to {$agreement->recipient_email}.");
@@ -156,6 +161,11 @@ class StandaloneAgreementController extends Controller
             return redirect()
                 ->route('admin.standalone-agreements.index', ['highlight' => $agreement->id])
                 ->with('warning', "Agreement {$agreement->agreement_code} status updated to Resent, but email delivery failed ({$e->getMessage()}). Copy the new link or retry.");
+        }
+
+        if (! empty($agreement->recipient_phone)) {
+            $wa = app(\App\Services\KrayaWhatsAppService::class);
+            $wa->sendEventTemplate('standalone_agreement_sent', $agreement->recipient_phone, $agreement->recipient_name, [$wa->firstName($agreement->recipient_name, 'Candidate')], null, auth()->id());
         }
 
         return redirect()

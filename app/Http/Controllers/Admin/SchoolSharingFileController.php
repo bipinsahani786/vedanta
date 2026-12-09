@@ -305,6 +305,11 @@ class SchoolSharingFileController extends Controller
                 'last_shared_email' => $validated['recipient_email'],
             ]);
 
+            if (! empty($sharingFile->school?->phone)) {
+                $wa = app(\App\Services\KrayaWhatsAppService::class);
+                $wa->sendEventTemplate('school_sharing_shared', $sharingFile->school->phone, $schoolName, [$wa->firstName($schoolName, 'Partner')], $sharingFile->school->id, auth()->id());
+            }
+
             $pwdNote = $sharingFile->hasPassword()
                 ? ($plainPassword ? ' (password included in email)' : ' (safer mode: link sent without password)')
                 : '';

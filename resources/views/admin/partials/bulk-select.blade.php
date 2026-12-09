@@ -70,10 +70,14 @@
         <div class="flex flex-wrap items-center gap-2">
             @foreach($bulkButtons as $btn)
                 <button type="button"
-                        onclick='AdminBulk.submit(@json($bulkScope), @json($btn["action"]), @json($btn["confirm"] ?? null))'
+                        @if(!empty($btn['onclick']))
+                            onclick="{{ $btn['onclick'] }}"
+                        @else
+                            onclick='AdminBulk.submit(@json($bulkScope), @json($btn["action"]), @json($btn["confirm"] ?? null))'
+                        @endif
                         class="px-3.5 py-1.5 {{ $btn['class'] ?? 'bg-blue-600 hover:bg-blue-700 text-white' }} text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap">
                     @if(!empty($btn['icon']))
-                        <i class="fas {{ $btn['icon'] }} text-[11px]"></i>
+                        <i class="{{ str_contains($btn['icon'], ' ') ? $btn['icon'] : 'fas ' . $btn['icon'] }} text-[11px]"></i>
                     @endif
                     <span>{{ $btn['label'] }}</span>
                 </button>

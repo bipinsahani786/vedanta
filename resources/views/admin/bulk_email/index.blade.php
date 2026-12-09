@@ -3,6 +3,13 @@
 @section('title', 'Bulk Emailer')
 @section('subtitle', 'Send customized emails to multiple users using saved templates')
 
+@section('actions')
+    <a href="{{ route('admin.bulk-whatsapp.index') }}"
+       class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5">
+        <i class="fab fa-whatsapp"></i> Switch to Bulk WhatsApp
+    </a>
+@endsection
+
 @section('content')
 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
     <div class="p-8">

@@ -314,6 +314,14 @@
                     class="sidebar-link {{ request()->routeIs('admin.bulk-email.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm text-yellow-400">
                     <i class="fas fa-paper-plane w-5 text-center"></i> Bulk Emailer
                 </a>
+                <a href="{{ route('admin.bulk-whatsapp.index') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.bulk-whatsapp.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm text-emerald-400">
+                    <i class="fab fa-whatsapp w-5 text-center"></i> Bulk WhatsApp
+                </a>
+                <a href="{{ route('admin.whatsapp-settings.index') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.whatsapp-settings.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
+                    <i class="fas fa-sliders-h w-5 text-center text-emerald-400"></i> WhatsApp API & Logs
+                </a>
                 <a href="{{ route('admin.email-templates.index') }}"
                     class="sidebar-link {{ request()->routeIs('admin.email-templates.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
                     <i class="fas fa-envelope-open-text w-5 text-center"></i> Email Templates

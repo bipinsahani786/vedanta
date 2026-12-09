@@ -43,6 +43,9 @@
         <button type="button" onclick="openSendEmailModal()" class="px-3 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-xl hover:bg-purple-700 transition-colors inline-flex items-center shadow-xs whitespace-nowrap cursor-pointer">
             <i class="fas fa-paper-plane mr-1.5"></i> Send Email
         </button>
+        <button type="button" onclick="openSendCrmWhatsAppModal()" class="px-3 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-xl hover:bg-emerald-700 transition-colors inline-flex items-center shadow-xs whitespace-nowrap cursor-pointer">
+            <i class="fab fa-whatsapp mr-1.5"></i> Send WhatsApp (API)
+        </button>
 
         <form action="{{ Route::has('admin.crm.candidate.send-agreement-link') ? route('admin.crm.candidate.send-agreement-link', $candidate->id) : url('/admin/crm/candidate/'.$candidate->id.'/send-agreement-link') }}" method="POST" class="inline">
             @csrf
@@ -1714,6 +1717,64 @@
         </form>
     </div>
 </div>
+
+<!-- Send WhatsApp API Modal -->
+<div id="sendCrmWhatsAppModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center pb-3 mb-4 border-b border-gray-100">
+            <div>
+                <h3 class="font-bold text-lg text-gray-900 flex items-center gap-2">
+                    <i class="fab fa-whatsapp text-emerald-600"></i> Send WhatsApp (Kraya API)
+                </h3>
+                <p class="text-xs text-gray-500 mt-0.5">To: <strong>{{ $candidate->name }}</strong> ({{ $candidate->phone ?: 'No phone' }})</p>
+            </div>
+            <button type="button" onclick="closeSendCrmWhatsAppModal()" class="text-gray-400 hover:text-gray-600 text-lg cursor-pointer">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <form action="{{ route('admin.crm.candidate.send-whatsapp', $candidate->id) }}" method="POST" class="space-y-4">
+            @csrf
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Mode</label>
+                <select name="send_mode" onchange="toggleSingleCrmWaFields(this.value)" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                    <option value="template">Approved Template</option>
+                    <option value="session">24h Session Text</option>
+                </select>
+            </div>
+
+            <div id="singleCrmWaTemplateWrap" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Template</label>
+                    <select name="template_name" id="singleCrmWaTemplateSelect" onchange="updateSingleCrmWaPreview()" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                        @foreach(($whatsappTemplates ?? []) as $tmpl)
+                            <option value="{{ $tmpl['display_name'] }}" data-body="{{ $tmpl['body_text'] }}">
+                                {{ $tmpl['display_name'] }} ({{ $tmpl['param_count'] }}p)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div id="singleCrmWaPreview" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-gray-700 whitespace-pre-line"></div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Variable 1</label>
+                    <input type="text" name="params[]" value="{first_name}" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+            </div>
+
+            <div id="singleCrmWaSessionWrap" class="hidden">
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Message Text</label>
+                <textarea name="session_message" rows="3" placeholder="Hi {first_name}, ..." class="w-full rounded-xl border-gray-300 text-sm py-2 px-3"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button type="button" onclick="closeSendCrmWhatsAppModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">
+                    <i class="fab fa-whatsapp mr-1"></i> Send WhatsApp
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 @include('admin.crm.partials.photo-modal')
 @push('scripts')
 <script>
@@ -2081,6 +2142,30 @@
             label.textContent = 'Copied!';
             setTimeout(() => { label.textContent = prev; }, 1600);
         });
+    }
+
+    function openSendCrmWhatsAppModal() {
+        document.getElementById('sendCrmWhatsAppModal').classList.remove('hidden');
+        updateSingleCrmWaPreview();
+    }
+
+    function closeSendCrmWhatsAppModal() {
+        document.getElementById('sendCrmWhatsAppModal').classList.add('hidden');
+    }
+
+    function toggleSingleCrmWaFields(mode) {
+        document.getElementById('singleCrmWaTemplateWrap').classList.toggle('hidden', mode !== 'template');
+        document.getElementById('singleCrmWaSessionWrap').classList.toggle('hidden', mode !== 'session');
+    }
+
+    function updateSingleCrmWaPreview() {
+        const sel = document.getElementById('singleCrmWaTemplateSelect');
+        const box = document.getElementById('singleCrmWaPreview');
+        if (!sel || !box) return;
+        const opt = sel.options[sel.selectedIndex];
+        const body = opt ? (opt.getAttribute('data-body') || '') : '';
+        box.textContent = body;
+        box.classList.toggle('hidden', !body);
     }
 </script>
 @endpush

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendBulkWhatsAppJob;
 use App\Models\EmployerProfile;
 use App\Models\JobPost;
 use App\Models\User;
 use App\Notifications\EmployerAgreementReviewed;
 use App\Services\EmployerAgreementService;
+use App\Services\KrayaWhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +112,11 @@ class SchoolCrmController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.schools.index', compact('schools', 'stats'));
+        $whatsappService = app(KrayaWhatsAppService::class);
+        $whatsappTemplates = $whatsappService->listTemplates(false);
+        $whatsappMasterEnabled = $whatsappService->isMasterEnabled();
+
+        return view('admin.schools.index', compact('schools', 'stats', 'whatsappTemplates', 'whatsappMasterEnabled'));
     }
 
     public function create()
@@ -296,7 +302,11 @@ class SchoolCrmController extends Controller
                 ->get()
             : collect();
 
-        return view('admin.schools.show', compact('school', 'profile', 'jobSummary', 'sharingFiles'));
+        $whatsappService = app(KrayaWhatsAppService::class);
+        $whatsappTemplates = $whatsappService->listTemplates(false);
+        $whatsappMasterEnabled = $whatsappService->isMasterEnabled();
+
+        return view('admin.schools.show', compact('school', 'profile', 'jobSummary', 'sharingFiles', 'whatsappTemplates', 'whatsappMasterEnabled'));
     }
 
     public function edit($id)
@@ -560,5 +570,114 @@ class SchoolCrmController extends Controller
         }
 
         return back()->with('success', "{$deleted} school account(s) deleted.");
+    }
+
+    public function bulkWhatsApp(Request $request, KrayaWhatsAppService $whatsapp)
+    {
+        $request->validate([
+            'school_ids' => 'required|array|min:1',
+            'school_ids.*' => 'integer|exists:users,id',
+            'send_mode' => 'required|in:template,session',
+            'template_name' => 'nullable|required_if:send_mode,template|string|max:120',
+            'params' => 'nullable|array',
+            'session_message' => 'nullable|required_if:send_mode,session|string|max:2000',
+        ]);
+
+        if (! $whatsapp->isMasterEnabled()) {
+            return back()->with('error', 'Global WhatsApp API switch is currently OFF. Enable it in WhatsApp API & Logs Settings first.');
+        }
+
+        $ids = User::where('role', 'employer')
+            ->whereIn('id', array_map('intval', $request->school_ids))
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->pluck('id')
+            ->all();
+
+        if (empty($ids)) {
+            return back()->with('warning', 'None of the selected schools have a valid phone number.');
+        }
+
+        $rawParams = array_values(array_map(static fn ($v) => trim((string) $v), (array) $request->input('params', [])));
+        $sentBy = auth()->id();
+
+        foreach (array_chunk($ids, 50) as $chunk) {
+            SendBulkWhatsAppJob::dispatch(
+                userIds: $chunk,
+                mode: (string) $request->send_mode,
+                templateName: $request->template_name,
+                rawParams: $rawParams,
+                sessionMessage: $request->session_message,
+                sentBy: $sentBy,
+                eventKey: 'school_crm_bulk_whatsapp'
+            );
+        }
+
+        return back()->with('success', 'Bulk WhatsApp queued for ' . count($ids) . ' school account(s).');
+    }
+
+    public function sendSchoolWhatsApp(Request $request, $id, KrayaWhatsAppService $whatsapp)
+    {
+        $request->validate([
+            'send_mode' => 'required|in:template,session',
+            'template_name' => 'nullable|required_if:send_mode,template|string|max:120',
+            'params' => 'nullable|array',
+            'session_message' => 'nullable|required_if:send_mode,session|string|max:2000',
+        ]);
+
+        if (! $whatsapp->isMasterEnabled()) {
+            return back()->with('error', 'Global WhatsApp API switch is currently OFF. Enable it in WhatsApp API & Logs Settings first.');
+        }
+
+        $school = User::where('role', 'employer')->with('employerProfile')->findOrFail($id);
+        if (empty($school->phone)) {
+            return back()->with('error', 'This school does not have a registered phone number.');
+        }
+
+        $schoolName = $school->employerProfile?->school_name ?: $school->name;
+
+        if ($request->send_mode === 'session') {
+            $body = str_replace(
+                ['{name}', '{first_name}', '{email}', '{phone}'],
+                [$schoolName, $whatsapp->firstName($schoolName, 'Partner'), (string) $school->email, (string) $school->phone],
+                (string) $request->session_message
+            );
+
+            $res = $whatsapp->sendSessionMessage(
+                to: $school->phone,
+                message: $body,
+                type: 'text',
+                context: [
+                    'user_id' => $school->id,
+                    'sent_by' => auth()->id(),
+                    'recipient_name' => $schoolName,
+                    'event_key' => 'school_crm_single',
+                ]
+            );
+        } else {
+            $rawParams = array_values(array_map(static fn ($v) => trim((string) $v), (array) $request->input('params', [])));
+            $resolved = ! empty($rawParams)
+                ? $whatsapp->resolveUserParams($school, $rawParams)
+                : [$whatsapp->firstName($schoolName, 'Partner')];
+            $fitted = $whatsapp->fitParamsForTemplate((string) $request->template_name, $resolved, $schoolName);
+
+            $res = $whatsapp->sendTemplateMessage(
+                to: $school->phone,
+                templateName: (string) $request->template_name,
+                params: $fitted,
+                leadName: $schoolName,
+                context: [
+                    'user_id' => $school->id,
+                    'sent_by' => auth()->id(),
+                    'event_key' => 'school_crm_single',
+                ]
+            );
+        }
+
+        if (! empty($res['success'])) {
+            return back()->with('success', 'WhatsApp message sent to ' . $school->phone);
+        }
+
+        return back()->with('error', 'Failed to send WhatsApp message: ' . ($res['message'] ?? 'Unknown error'));
     }
 }

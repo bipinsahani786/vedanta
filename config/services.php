@@ -52,6 +52,13 @@ return [
         'default_sequence' => env('KRAYA_DEFAULT_SEQUENCE', ''),
         'connect_timeout' => (int) env('KRAYA_CONNECT_TIMEOUT', 3),
         'timeout' => (int) env('KRAYA_TIMEOUT', 5),
+
+        // Kraya WhatsApp Cloud API
+        'whatsapp_enabled' => env('KRAYA_WHATSAPP_ENABLED', true),
+        'whatsapp_base_url' => env('KRAYA_WHATSAPP_BASE_URL', 'https://api.kraya-ai.com/api'),
+        'whatsapp_token' => env('KRAYA_WHATSAPP_TOKEN', ''),
+        'whatsapp_from' => env('KRAYA_WHATSAPP_FROM', '916205222537'),
+        'whatsapp_verify_ssl' => env('KRAYA_WHATSAPP_VERIFY_SSL', true),
     ],
 
 ];

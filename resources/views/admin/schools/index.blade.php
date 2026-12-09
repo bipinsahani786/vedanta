@@ -401,11 +401,93 @@
     'actionUrl' => route('admin.schools.bulk-action'),
     'itemLabel' => 'Schools',
     'buttons' => [
+        ['action' => 'whatsapp', 'label' => 'Send Bulk WhatsApp', 'icon' => 'fab fa-whatsapp', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'onclick' => 'openSchoolBulkWhatsAppModal()'],
         ['action' => 'activate', 'label' => 'Activate', 'icon' => 'fa-check', 'class' => 'bg-emerald-600 hover:bg-emerald-700 text-white', 'confirm' => 'Activate selected school account(s)?'],
         ['action' => 'deactivate', 'label' => 'Deactivate', 'icon' => 'fa-ban', 'class' => 'bg-amber-600 hover:bg-amber-700 text-white', 'confirm' => 'Deactivate selected school account(s)?'],
         ['action' => 'delete', 'label' => 'Delete', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Permanently delete selected school account(s) and their files? This cannot be undone.'],
     ],
 ])
+
+<!-- School Bulk WhatsApp Modal -->
+<div id="schoolBulkWhatsAppModal" class="fixed inset-0 z-[70] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div class="flex justify-between items-center pb-3 mb-4 border-b border-gray-100">
+            <div>
+                <h3 class="font-bold text-lg text-gray-900 flex items-center gap-2">
+                    <i class="fab fa-whatsapp text-emerald-600"></i> Bulk WhatsApp to Selected Schools
+                </h3>
+                <p class="text-xs text-gray-500 mt-0.5">Sending to <strong id="schoolBulkWaCount" class="text-emerald-600">0</strong> selected school(s).</p>
+            </div>
+            <button type="button" onclick="closeSchoolBulkWhatsAppModal()" class="text-gray-400 hover:text-gray-600 text-lg cursor-pointer">&times;</button>
+        </div>
+
+        <form action="{{ route('admin.schools.bulk-whatsapp') }}" method="POST" class="space-y-4">
+            @csrf
+            <div id="schoolBulkWaIds"></div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Mode</label>
+                <select name="send_mode" onchange="toggleSchoolBulkWaFields(this.value)" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                    <option value="template">Approved Template</option>
+                    <option value="session">24h Session Text</option>
+                </select>
+            </div>
+            <div id="schoolBulkWaTemplateWrap" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Template</label>
+                    <select name="template_name" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                        @foreach(($whatsappTemplates ?? []) as $tmpl)
+                            <option value="{{ $tmpl['display_name'] }}" {{ $tmpl['display_name'] === 'vpa_school_profiles_followup' ? 'selected' : '' }}>
+                                {{ $tmpl['display_name'] }} ({{ $tmpl['param_count'] }}p)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Variable 1</label>
+                    <input type="text" name="params[]" value="{first_name}" class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+            </div>
+            <div id="schoolBulkWaSessionWrap" class="hidden">
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Session Message</label>
+                <textarea name="session_message" rows="3" placeholder="Hi {first_name}, ..." class="w-full rounded-xl border-gray-300 text-sm py-2 px-3"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button type="button" onclick="closeSchoolBulkWhatsAppModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">
+                    <i class="fab fa-whatsapp mr-1"></i> Queue WhatsApp
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    function openSchoolBulkWhatsAppModal() {
+        const s = window.AdminBulk ? window.AdminBulk.ensureState('schools') : null;
+        const ids = s ? Array.from(s.selectedIds) : Array.from(document.querySelectorAll('input[data-bulk-cb="schools"]:checked')).map(c => c.value);
+        if (!ids.length) return;
+        const container = document.getElementById('schoolBulkWaIds');
+        container.innerHTML = '';
+        ids.forEach(id => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'school_ids[]';
+            inp.value = id;
+            container.appendChild(inp);
+        });
+        document.getElementById('schoolBulkWaCount').textContent = ids.length;
+        document.getElementById('schoolBulkWhatsAppModal').classList.remove('hidden');
+    }
+    function closeSchoolBulkWhatsAppModal() {
+        document.getElementById('schoolBulkWhatsAppModal').classList.add('hidden');
+    }
+    function toggleSchoolBulkWaFields(mode) {
+        document.getElementById('schoolBulkWaTemplateWrap').classList.toggle('hidden', mode !== 'template');
+        document.getElementById('schoolBulkWaSessionWrap').classList.toggle('hidden', mode !== 'session');
+    }
+</script>
+@endpush
 
 @include('admin.crm.partials.photo-modal')
 @endsection

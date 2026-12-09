@@ -251,6 +251,17 @@ class HomeController extends Controller
             \Illuminate\Support\Facades\Log::warning('Kraya sync failed on contact form: ' . $e->getMessage());
         }
 
+        try {
+            app(\App\Services\KrayaWhatsAppService::class)->sendEventTemplate(
+                'website_lead_welcome',
+                $contactLead->phone,
+                $contactLead->name,
+                [app(\App\Services\KrayaWhatsAppService::class)->firstName($contactLead->name, 'there')]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Kraya WhatsApp welcome skipped on contact form: ' . $e->getMessage());
+        }
+
         // Notify Admin of new lead
         $adminUser = \App\Models\User::where('role', 'admin')->first();
         if ($adminUser) {
@@ -334,6 +345,17 @@ class HomeController extends Controller
             );
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Kraya sync failed on WhatsApp lead modal: ' . $e->getMessage());
+        }
+
+        try {
+            app(\App\Services\KrayaWhatsAppService::class)->sendEventTemplate(
+                'website_lead_welcome',
+                $formattedPhone,
+                $cleanName,
+                [app(\App\Services\KrayaWhatsAppService::class)->firstName($cleanName, 'there')]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Kraya WhatsApp welcome skipped on WhatsApp modal: ' . $e->getMessage());
         }
 
         try {

@@ -4,9 +4,14 @@
 @section('subtitle', 'Manage reusable email templates for bulk sending')
 
 @section('actions')
-    <a href="{{ route('admin.email-templates.create') }}" class="px-5 py-2.5 bg-blue-600 text-white hover:bg-blue-700 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2">
-        <i class="fas fa-plus"></i> Create Template
-    </a>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ route('admin.bulk-whatsapp.index') }}" class="px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2">
+            <i class="fab fa-whatsapp"></i> Bulk WhatsApp
+        </a>
+        <a href="{{ route('admin.email-templates.create') }}" class="px-5 py-2.5 bg-blue-600 text-white hover:bg-blue-700 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center gap-2">
+            <i class="fas fa-plus"></i> Create Template
+        </a>
+    </div>
 @endsection
 
 @section('content')

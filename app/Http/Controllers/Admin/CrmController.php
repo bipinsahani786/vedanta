@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Candidate\AgreementController;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendCandidateBulkNotificationChunkJob;
+use App\Jobs\SendCandidateBulkWhatsAppChunkJob;
+use App\Services\KrayaWhatsAppService;
 use App\Mail\AgreementLinkMail;
 use App\Mail\CandidateReminderMail;
 use App\Mail\DynamicTemplateMail;
@@ -755,8 +757,11 @@ class CrmController extends Controller
         $sharingFiles = Schema::hasTable('school_sharing_files')
             ? SchoolSharingFile::with(['school.employerProfile', 'categories'])->orderByDesc('id')->get()
             : collect();
+        $whatsappService = app(KrayaWhatsAppService::class);
+        $whatsappTemplates = $whatsappService->listTemplates(false);
+        $whatsappMasterEnabled = $whatsappService->isMasterEnabled();
 
-        return view('admin.crm.index', compact('candidates', 'stats', 'sortField', 'sortDirection', 'subjects', 'qualifications', 'states', 'cities', 'lastBulkBatch', 'sharingFiles'));
+        return view('admin.crm.index', compact('candidates', 'stats', 'sortField', 'sortDirection', 'subjects', 'qualifications', 'states', 'cities', 'lastBulkBatch', 'sharingFiles', 'whatsappTemplates', 'whatsappMasterEnabled'));
     }
 
     public function show($id)
@@ -919,8 +924,11 @@ class CrmController extends Controller
                 ->latest('id')
                 ->get()
             : collect();
+        $whatsappService = app(KrayaWhatsAppService::class);
+        $whatsappTemplates = $whatsappService->listTemplates(false);
+        $whatsappMasterEnabled = $whatsappService->isMasterEnabled();
 
-        return view('admin.crm.show', compact('candidate', 'followUps', 'invoices', 'duesBreakdown', 'payments', 'rating', 'history', 'availableJobs', 'emailTemplates', 'accessRequests', 'sharingFiles', 'candidateSharingEntries'));
+        return view('admin.crm.show', compact('candidate', 'followUps', 'invoices', 'duesBreakdown', 'payments', 'rating', 'history', 'availableJobs', 'emailTemplates', 'accessRequests', 'sharingFiles', 'candidateSharingEntries', 'whatsappTemplates', 'whatsappMasterEnabled'));
     }
 
     public function uploadAgreement(Request $request, $id)
@@ -1248,6 +1256,9 @@ class CrmController extends Controller
                         new PaymentReceiptMail($candidate, 'MANUAL_SC_'.$invoice->id, $invoice->amount, 'Service Charge Invoice Payment (Manual)')
                     );
                 }
+
+                $wa = app(KrayaWhatsAppService::class);
+                $wa->sendEventTemplate('service_charge_received', $candidate->phone, $candidate->name, [$wa->firstName($candidate->name, 'Candidate')], $candidate->id, auth()->id());
             }
         } elseif ($request->status !== 'paid' && $oldStatus === 'paid') {
             if ($candidate && $candidate->profile) {
@@ -1331,6 +1342,11 @@ class CrmController extends Controller
             );
         } catch (Exception $e) {
             Log::error('Failed to send Invoice Updated mail: '.$e->getMessage());
+        }
+
+        if ($newStatus === 'paid' && $invoice->candidate) {
+            $wa = app(KrayaWhatsAppService::class);
+            $wa->sendEventTemplate('service_charge_received', $invoice->candidate->phone, $invoice->candidate->name, [$wa->firstName($invoice->candidate->name, 'Candidate')], $invoice->candidate->id, auth()->id());
         }
 
         return back()->with('success', 'Invoice details updated successfully and candidate notified.');
@@ -1530,6 +1546,16 @@ class CrmController extends Controller
 
         Mail::to($user->email)->send(new CandidateReminderMail($user, $reason, $actionUrl));
 
+        $waEventKey = 'onboarding_plan_reminder';
+        $lowerReason = strtolower((string) $reason);
+        if (str_contains($lowerReason, 'profile')) {
+            $waEventKey = 'onboarding_profile_reminder';
+        } elseif (str_contains($lowerReason, 'agreement')) {
+            $waEventKey = 'onboarding_agreement_reminder';
+        }
+        $wa = app(KrayaWhatsAppService::class);
+        $wa->sendEventTemplate($waEventKey, $user->phone, $user->name, [$wa->firstName($user->name, 'Candidate')], $user->id, auth()->id());
+
         return back()->with('success', 'Reminder email sent successfully for: '.$reason);
     }
 
@@ -1628,6 +1654,84 @@ class CrmController extends Controller
         return back()
             ->with('crm_last_bulk_batch_id', $batchKey)
             ->with('success', "Queued notifications for {$totalMatched} matching candidate(s) across {$dispatchedChunks} background job batch(es). Emails are being processed asynchronously in the background.");
+    }
+
+    public function sendBulkWhatsApp(Request $request, KrayaWhatsAppService $whatsapp)
+    {
+        $request->validate([
+            'select_all_matching' => 'nullable|boolean',
+            'candidate_ids' => 'nullable|array',
+            'candidate_ids.*' => 'integer|exists:users,id',
+            'excluded_ids' => 'nullable|array',
+            'excluded_ids.*' => 'integer',
+            'excluded_ids_csv' => 'nullable|string',
+            'send_mode' => 'required|in:smart_onboarding,template,session',
+            'template_name' => 'nullable|required_if:send_mode,template|string|max:120',
+            'params' => 'nullable|array',
+            'session_message' => 'nullable|required_if:send_mode,session|string|max:2000',
+        ]);
+
+        if (! $whatsapp->isMasterEnabled()) {
+            return back()->with('error', 'Global WhatsApp API switch is currently OFF. Enable it in WhatsApp API & Logs Settings first.');
+        }
+
+        $targetQuery = $this->resolveBulkCandidateQuery($request);
+        if (! $targetQuery) {
+            return back()->with('error', 'Please select at least one candidate or click Select All Matching Candidates.');
+        }
+
+        $targetQuery->whereNotNull('phone')->where('phone', '!=', '');
+        $totalMatched = (clone $targetQuery)->count();
+        if ($totalMatched === 0) {
+            return back()->with('warning', 'No matching candidates with a valid phone number were found.');
+        }
+
+        $chunkSize = 50;
+        $totalChunks = (int) ceil($totalMatched / $chunkSize);
+        $batchKey = (string) Str::uuid();
+        $mode = $request->send_mode === 'session' ? 'session' : 'template';
+        $smart = $request->send_mode === 'smart_onboarding';
+        $rawParams = array_values(array_map(static fn ($v) => trim((string) $v), (array) $request->input('params', [])));
+        $sentBy = auth()->id();
+
+        Cache::put("crm_bulk_batch:{$batchKey}", [
+            'batch_key' => $batchKey,
+            'status' => 'queued',
+            'notification_type' => 'whatsapp_' . $request->send_mode,
+            'total' => $totalMatched,
+            'total_chunks' => $totalChunks,
+            'chunks_done' => 0,
+            'processed' => 0,
+            'sent' => 0,
+            'skipped' => 0,
+            'failed' => 0,
+            'queued_at' => now('Asia/Kolkata')->format('d M Y, h:i A') . ' IST',
+        ], now()->addHours(12));
+
+        $dispatchedChunks = 0;
+        (clone $targetQuery)
+            ->select('users.id')
+            ->orderBy('users.id')
+            ->chunkById($chunkSize, function ($rows) use ($request, $batchKey, $mode, $smart, $rawParams, $sentBy, &$dispatchedChunks) {
+                $ids = $rows->pluck('id')->all();
+                if (! empty($ids)) {
+                    SendCandidateBulkWhatsAppChunkJob::dispatch(
+                        candidateIds: $ids,
+                        batchKey: $batchKey,
+                        mode: $mode,
+                        templateName: $request->template_name ?: 'vpa_existing_candidate_checkin',
+                        rawParams: $rawParams,
+                        sessionMessage: $request->session_message,
+                        smartOnboardingTemplate: $smart,
+                        sentBy: $sentBy
+                    );
+                    $dispatchedChunks++;
+                }
+            }, 'users.id', 'id');
+
+        return back()
+            ->with('crm_last_bulk_batch_id', $batchKey)
+            ->with('success', "Queued Bulk WhatsApp for {$totalMatched} candidate(s) across {$dispatchedChunks} background batch(es).");
     }
 
     public function manualPaymentFulfill(Request $request, $id)
@@ -1808,6 +1912,85 @@ class CrmController extends Controller
 
             return back()->with('error', 'Failed to send email: '.$e->getMessage());
         }
+    }
+
+    public function sendCandidateWhatsApp(Request $request, $id, KrayaWhatsAppService $whatsapp)
+    {
+        $request->validate([
+            'send_mode' => 'required|in:template,session',
+            'template_name' => 'nullable|required_if:send_mode,template|string|max:120',
+            'params' => 'nullable|array',
+            'session_message' => 'nullable|required_if:send_mode,session|string|max:2000',
+        ]);
+
+        if (! $whatsapp->isMasterEnabled()) {
+            return back()->with('error', 'Global WhatsApp API switch is currently OFF. Enable it in WhatsApp API & Logs Settings first.');
+        }
+
+        $candidate = User::where('role', 'candidate')->findOrFail($id);
+        if (empty($candidate->phone)) {
+            return back()->with('error', 'Candidate does not have a registered phone number.');
+        }
+
+        if ($request->send_mode === 'session') {
+            $body = str_replace(
+                ['{name}', '{first_name}', '{email}', '{phone}', '{candidate_id}'],
+                [
+                    trim((string) $candidate->name) ?: 'Candidate',
+                    $whatsapp->firstName($candidate->name, 'Candidate'),
+                    (string) $candidate->email,
+                    (string) $candidate->phone,
+                    (string) ($candidate->candidate_uid ?? ''),
+                ],
+                (string) $request->session_message
+            );
+
+            $res = $whatsapp->sendSessionMessage(
+                to: $candidate->phone,
+                message: $body,
+                type: 'text',
+                context: [
+                    'user_id' => $candidate->id,
+                    'sent_by' => auth()->id(),
+                    'recipient_name' => $candidate->name,
+                    'event_key' => 'crm_candidate_single',
+                ]
+            );
+            $logLabel = 'Sent WhatsApp Session Message';
+        } else {
+            $rawParams = array_values(array_map(static fn ($v) => trim((string) $v), (array) $request->input('params', [])));
+            $resolved = ! empty($rawParams)
+                ? $whatsapp->resolveUserParams($candidate, $rawParams)
+                : [$whatsapp->firstName($candidate->name, 'Candidate')];
+            $fitted = $whatsapp->fitParamsForTemplate((string) $request->template_name, $resolved, $candidate->name);
+
+            $res = $whatsapp->sendTemplateMessage(
+                to: $candidate->phone,
+                templateName: (string) $request->template_name,
+                params: $fitted,
+                leadName: $candidate->name,
+                context: [
+                    'user_id' => $candidate->id,
+                    'sent_by' => auth()->id(),
+                    'event_key' => 'crm_candidate_single',
+                ]
+            );
+            $logLabel = 'Sent WhatsApp Template: ' . $request->template_name;
+        }
+
+        if (! empty($res['success'])) {
+            CrmFollowUp::create([
+                'candidate_id' => $candidate->id,
+                'created_by' => auth()->id(),
+                'status' => 'closed',
+                'notes' => $logLabel,
+                'follow_up_date' => null,
+            ]);
+
+            return back()->with('success', 'WhatsApp message sent successfully to ' . $candidate->phone);
+        }
+
+        return back()->with('error', 'Failed to send WhatsApp message: ' . ($res['message'] ?? 'Unknown error'));
     }
 
     /**

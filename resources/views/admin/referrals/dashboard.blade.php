@@ -270,6 +270,10 @@
                     <a href="{{ route('admin.bulk-email.index') }}" class="w-full p-2.5 bg-purple-50/70 hover:bg-purple-100 text-purple-700 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all">
                         <i class="fas fa-bullhorn text-purple-600"></i> Send Announcement
                     </a>
+
+                    <a href="{{ route('admin.bulk-whatsapp.index') }}" class="w-full p-2.5 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2.5 transition-all">
+                        <i class="fab fa-whatsapp text-emerald-600"></i> Send Bulk WhatsApp
+                    </a>
                 </div>
             </div>
 
