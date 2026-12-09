@@ -33,7 +33,7 @@ class BulkWhatsAppController extends Controller
         $role = trim((string) $request->input('role', 'all'));
 
         $users = User::query()
-            ->select(['id', 'name', 'email', 'phone', 'role', 'candidate_uid'])
+            ->select(['id', 'name', 'email', 'phone', 'role'])
             ->whereNotNull('phone')
             ->where('phone', '!=', '');
 
@@ -45,8 +45,7 @@ class BulkWhatsAppController extends Controller
             $users->where(function ($q) use ($query) {
                 $q->where('name', 'like', "%{$query}%")
                     ->orWhere('email', 'like', "%{$query}%")
-                    ->orWhere('phone', 'like', "%{$query}%")
-                    ->orWhere('candidate_uid', 'like', "%{$query}%");
+                    ->orWhere('phone', 'like', "%{$query}%");
             });
         }
 

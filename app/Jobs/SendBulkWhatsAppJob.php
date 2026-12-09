@@ -38,7 +38,7 @@ class SendBulkWhatsAppJob implements ShouldQueue
         }
 
         User::whereIn('id', $this->userIds)
-            ->select(['id', 'name', 'email', 'phone', 'candidate_uid', 'role'])
+            ->select(['id', 'name', 'email', 'phone', 'role'])
             ->chunkById(50, function ($users) use ($whatsapp) {
                 foreach ($users as $user) {
                     if (empty($user->phone)) {
