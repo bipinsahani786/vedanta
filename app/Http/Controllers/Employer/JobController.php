@@ -108,6 +108,10 @@ class JobController extends Controller
                 'status' => 'pending',
             ]);
 
+            if (auth()->check()) {
+                app(\App\Services\KrayaService::class)->syncStage(auth()->user(), 'School Requirement Received', 'Employer Job Posted');
+            }
+
             // Send Email to Employer
             if ($job->email) {
                 try {

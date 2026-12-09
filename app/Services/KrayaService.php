@@ -90,7 +90,7 @@ class KrayaService
             $payload['notes'] = mb_substr($cleanNotes, 0, 4000);
         }
 
-        $stage = trim((string) config('services.kraya.default_stage', ''));
+        $stage = trim((string) ($attributes['stage'] ?? config('services.kraya.default_stage', '')));
         if ($stage !== '') {
             $payload['stage'] = $stage;
         }
@@ -112,11 +112,18 @@ class KrayaService
         }
 
         try {
+            $verify = filter_var(
+                config('services.kraya.whatsapp_verify_ssl', true),
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE
+            ) ?? true;
+
             $response = Http::withHeaders([
                 'X-KRAYA-API-KEY' => (string) config('services.kraya.api_key'),
                 'Accept' => 'application/json',
             ])
                 ->asJson()
+                ->withOptions(['verify' => $verify])
                 ->connectTimeout((int) config('services.kraya.connect_timeout', 3))
                 ->timeout((int) config('services.kraya.timeout', 5))
                 ->post((string) config('services.kraya.leads_url'), $payload);
@@ -152,6 +159,7 @@ class KrayaService
             [
                 'source' => 'Website Contact Form',
                 'contact_lead_id' => $lead->id,
+                'stage' => 'New Lead',
             ]
         );
     }
@@ -172,6 +180,8 @@ class KrayaService
             }
         }
 
+        $defaultStage = $user->role === 'employer' ? 'School Requirement Received' : 'New Lead';
+
         return $this->upsertLead(
             (string) $user->name,
             $user->phone,
@@ -181,7 +191,18 @@ class KrayaService
                 'source' => $source,
                 'role' => $user->role,
                 'portal_user_id' => $user->id,
+                'stage' => $defaultStage,
             ], $extra)
         );
+    }
+
+    /**
+     * Move/update a portal user's lead stage on Kraya CRM safely.
+     */
+    public function syncStage(User $user, string $stage, string $source = 'Portal Stage Sync', array $extra = []): bool
+    {
+        return $this->syncUserLead($user, $source, array_merge([
+            'stage' => $stage,
+        ], $extra));
     }
 }

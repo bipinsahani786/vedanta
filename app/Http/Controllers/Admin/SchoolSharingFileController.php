@@ -310,6 +310,10 @@ class SchoolSharingFileController extends Controller
                 $wa->sendEventTemplate('school_sharing_shared', $sharingFile->school->phone, $schoolName, [$wa->firstName($schoolName, 'Partner')], $sharingFile->school->id, auth()->id());
             }
 
+            if ($sharingFile->school) {
+                app(\App\Services\KrayaService::class)->syncStage($sharingFile->school, 'Profiles Shared', 'School Sharing File');
+            }
+
             $pwdNote = $sharingFile->hasPassword()
                 ? ($plainPassword ? ' (password included in email)' : ' (safer mode: link sent without password)')
                 : '';
