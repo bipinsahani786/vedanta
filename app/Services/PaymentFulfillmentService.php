@@ -8,6 +8,7 @@ use App\Mail\RegistrationSuccessMail;
 use App\Models\PaymentTransaction;
 use App\Models\ServiceChargeInvoice;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -33,6 +34,34 @@ class PaymentFulfillmentService
     ): array {
         @set_time_limit(120);
 
+        $callback = function () use ($transactionId, $isSuccess, $amountPaid, $gatewayResponse, $gatewayTxnId, $pendingPlanType, $forceReFulfill) {
+            return self::performFulfill(
+                $transactionId,
+                $isSuccess,
+                $amountPaid,
+                $gatewayResponse,
+                $gatewayTxnId,
+                $pendingPlanType,
+                $forceReFulfill
+            );
+        };
+
+        try {
+            return Cache::lock("fulfill_txn:{$transactionId}", 15)->block(10, $callback);
+        } catch (\Throwable $lockEx) {
+            return $callback();
+        }
+    }
+
+    protected static function performFulfill(
+        string $transactionId,
+        bool $isSuccess,
+        float $amountPaid,
+        array $gatewayResponse = [],
+        ?string $gatewayTxnId = null,
+        ?string $pendingPlanType = null,
+        bool $forceReFulfill = false
+    ): array {
         $isPending = $gatewayResponse['is_pending'] ?? false;
 
         Log::info('PaymentFulfillmentService: Processing fulfillment', [
@@ -89,12 +118,16 @@ class PaymentFulfillmentService
                 $mergedResponse['plan_type'] = $pendingPlanType;
             }
 
-            $existingTxn->update([
+            $updateData = [
                 'candidate_id' => $existingTxn->candidate_id ?? $candidateId,
-                'status' => $newStatus,
                 'amount' => $amountPaid > 0 ? $amountPaid : $existingTxn->amount,
                 'gateway_response' => $mergedResponse,
-            ]);
+            ];
+            // Only write non-success statuses before the locked transaction; 'success' is set atomically inside DB::transaction
+            if (! $isSuccess) {
+                $updateData['status'] = $newStatus;
+            }
+            $existingTxn->update($updateData);
         }
 
         // Handle Pending State
@@ -148,8 +181,21 @@ class PaymentFulfillmentService
         $profile = $user->profile;
         $txnId = $gatewayTxnId ?? $transactionId;
 
-        // 2. Fulfill within a database transaction for full consistency
-        DB::transaction(function () use ($user, $profile, $transactionId, $amountPaid, $txnId, $pendingPlanType, $existingTxn) {
+        // 2. Fulfill within a database transaction with row locking to prevent duplicate webhook/callback races
+        $abortedDuplicate = false;
+        DB::transaction(function () use ($user, $transactionId, $amountPaid, $txnId, $pendingPlanType, $existingTxn, $forceReFulfill, &$abortedDuplicate, &$profile) {
+            $lockedTxn = PaymentTransaction::where('transaction_id', $transactionId)->lockForUpdate()->first();
+            if (! $forceReFulfill && $lockedTxn && $lockedTxn->status === 'success') {
+                $abortedDuplicate = true;
+                return;
+            }
+
+            $profile = $user->profile()->lockForUpdate()->first();
+            if (! $profile) {
+                $abortedDuplicate = true;
+                return;
+            }
+
             if (str_starts_with($transactionId, 'SC_')) {
                 // --- SERVICE CHARGE INVOICE PAYMENT ---
                 $parts = explode('_', $transactionId);
@@ -248,30 +294,39 @@ class PaymentFulfillmentService
 
             } else {
                 // --- INITIAL REGISTRATION / WIZARD / GENERAL PAYMENT (TXN_ / MANUAL_) ---
-                $currentPaid = (float) ($profile->paid_amount ?? 0);
+                $rawPaid = (float) ($profile->paid_amount ?? 0);
+                // If force re-fulfilling an already-counted transaction, exclude its own prior amount
+                $currentPaid = ($forceReFulfill && $existingTxn && $existingTxn->status === 'success')
+                    ? max(0.0, $rawPaid - (float) $existingTxn->amount)
+                    : $rawPaid;
                 $newTotalPaid = $currentPaid + (float) $amountPaid;
+
+                $otherSuccessRegCount = PaymentTransaction::where('candidate_id', $user->id)
+                    ->where('type', 'registration_fee')
+                    ->where('status', 'success')
+                    ->where('transaction_id', '!=', $transactionId)
+                    ->count();
 
                 // Check plan validity of existing plan (3 months for Standard, 6 months for Premium)
                 $isPlanExpired = $profile->is_plan_expired;
 
                 // If candidate had a plan that is now EXPIRED, a ₹500 recharge is a renewal of Standard plan for new cycle, NOT an upgrade!
-                if ($isPlanExpired && $amountPaid < 1000 && $pendingPlanType !== 'premium') {
+                if ($isPlanExpired && $amountPaid < 999 && $pendingPlanType !== 'premium') {
                     $profile->update([
                         'plan_type' => 'standard',
                         'total_allowed_applications' => 2,
-                        'used_applications' => 0, // Reset application count for new cycle
+                        'used_applications' => 0,
                         'initial_fee_paid' => true,
-                        'paid_amount' => $currentPaid + $amountPaid,
+                        'paid_amount' => $newTotalPaid,
                         'pending_amount' => 500,
                         'payment_id' => $txnId,
-                        'plan_started_at' => now(), // Fresh plan cycle
+                        'plan_started_at' => now(),
                     ]);
                 } else {
-                    // Plan is active (within 30 days) OR fresh registration OR single ₹1000 payment
-                    $isPremium = ($pendingPlanType === 'premium')
-                        || ($amountPaid >= 1000)
-                        || (! $isPlanExpired && $newTotalPaid >= 1000)
-                        || (! $isPlanExpired && $profile->plan_type === 'standard' && ($profile->initial_fee_paid || $currentPaid >= 500) && $amountPaid >= 500);
+                    // Strictly keep single ₹500 Standard checkout as Standard unless full ₹1,000 paid or explicit second ₹500 upgrade payment
+                    $isPremium = ($amountPaid >= 999)
+                        || str_starts_with($transactionId, 'UPGRADE_')
+                        || (! $isPlanExpired && $otherSuccessRegCount >= 1 && $newTotalPaid >= 1000 && $pendingPlanType !== 'standard');
 
                     if ($isPremium) {
                         $profile->update([
@@ -296,8 +351,9 @@ class PaymentFulfillmentService
                             'plan_type' => 'standard',
                             'total_allowed_applications' => 2,
                             'initial_fee_paid' => true,
+                            'is_fee_paid' => false,
                             'paid_amount' => $newTotalPaid,
-                            'pending_amount' => max(0, 500 - max(0, $newTotalPaid - 500)),
+                            'pending_amount' => max(0, 1000 - $newTotalPaid),
                             'payment_id' => $txnId,
                             'registration_completed_at' => $profile->hasCompletedProfileDetails() ? ($profile->registration_completed_at ?? now()) : $profile->registration_completed_at,
                             'plan_started_at' => $profile->plan_started_at ?? now(),
@@ -306,11 +362,26 @@ class PaymentFulfillmentService
                 }
             }
 
-            // Ensure transaction status is marked success
-            if ($existingTxn && $existingTxn->status !== 'success') {
+            // Ensure transaction status is marked success atomically inside transaction
+            if ($lockedTxn && $lockedTxn->status !== 'success') {
+                $lockedTxn->update(['status' => 'success']);
+            } elseif ($existingTxn && $existingTxn->status !== 'success') {
                 $existingTxn->update(['status' => 'success']);
             }
         });
+
+        if ($abortedDuplicate) {
+            Log::info('PaymentFulfillmentService: Skipped duplicate concurrent fulfillment inside transaction.', [
+                'txn_id' => $transactionId,
+            ]);
+
+            return [
+                'success' => true,
+                'is_pending' => false,
+                'message' => 'Payment already fulfilled.',
+                'user' => $user,
+            ];
+        }
 
         // 3. Post-Fulfillment Side Effects (Wrapped safely so failures do not affect plan upgrade)
         try {
@@ -362,22 +433,35 @@ class PaymentFulfillmentService
                         Mail::to($user->email)->send(new PaymentReceiptMail($user, $transactionId, $amountPaid, 'Upgrade to Premium Plan'));
                     });
                 } else {
-                    self::sendNotification($user, 'Registration Successful', 'Welcome to Vedanta! Your registration plan is now active.');
-
-                    try {
-                        // Ensure the agreement PDF is generated before sending the welcome email
-                        AgreementController::ensureAgreementPdfExists($profile);
-                        $user->refresh();
-                    } catch (\Throwable $pdfEx) {
-                        Log::warning('Agreement PDF auto-generation warning: '.$pdfEx->getMessage());
-                    }
+                    $freshProfile = $profile->fresh();
+                    $hasActuallySigned = (bool) ($freshProfile && (
+                        $freshProfile->is_agreement_signed
+                        || ! empty($freshProfile->signature_data)
+                        || ! empty($freshProfile->signature_date_time)
+                        || ! empty($freshProfile->agreement_signed_at)
+                        || $freshProfile->is_manual_agreement
+                    ));
 
                     self::sendEmailOnce($transactionId, 'payment_receipt', function () use ($user, $transactionId, $amountPaid) {
                         Mail::to($user->email)->send(new PaymentReceiptMail($user, $transactionId, $amountPaid, 'Candidate Profile Registration Fee'));
                     });
-                    self::sendEmailOnce($transactionId, 'registration_agreement', function () use ($user) {
-                        Mail::to($user->email)->send(new RegistrationSuccessMail($user));
-                    });
+
+                    if ($hasActuallySigned) {
+                        self::sendNotification($user, 'Registration Successful', 'Welcome to Vedanta! Your registration plan is now active.');
+
+                        try {
+                            AgreementController::ensureAgreementPdfExists($freshProfile);
+                            $user->refresh();
+                        } catch (\Throwable $pdfEx) {
+                            Log::warning('Agreement PDF auto-generation warning: '.$pdfEx->getMessage());
+                        }
+
+                        self::sendEmailOnce($transactionId, 'registration_agreement', function () use ($user) {
+                            Mail::to($user->email)->send(new RegistrationSuccessMail($user));
+                        });
+                    } else {
+                        self::sendNotification($user, 'Plan Payment Received', 'Your plan payment was received! Please sign the placement agreement and complete your profile.');
+                    }
                 }
 
                 $wa = app(\App\Services\KrayaWhatsAppService::class);

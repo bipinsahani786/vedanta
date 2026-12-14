@@ -67,13 +67,26 @@
                     Select Recipients
                 </h3>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Filter by Role</label>
                         <select id="role_filter" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
                             <option value="">All Users</option>
                             <option value="candidate">Candidates Only</option>
                             <option value="employer">Employers Only</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Candidate Stage / Status</label>
+                        <select id="stage_filter" class="w-full rounded-lg border-gray-300 shadow-sm text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">All Stages</option>
+                            <option value="signed">Signed Agreement Only (Unpaid Fee)</option>
+                            <option value="pending_fee">Pending Fee</option>
+                            <option value="pending_agreement">Pending Agreement</option>
+                            <option value="pending_profile">Pending Profile</option>
+                            <option value="active_paid">Active / Paid Plans</option>
+                            <option value="pending_service_charge_dues">Pending Service Charge Dues</option>
+                            <option value="completed">Completed Registration</option>
                         </select>
                     </div>
                     <div>
@@ -188,6 +201,7 @@
         // User Search and Selection
         const btnSearch = document.getElementById('btn_search');
         const roleFilter = document.getElementById('role_filter');
+        const stageFilter = document.getElementById('stage_filter');
         const userSearch = document.getElementById('user_search');
         const searchResults = document.getElementById('search_results');
         const selectAllSearch = document.getElementById('select_all_search');
@@ -209,6 +223,7 @@
             currentPage = page;
             const params = new URLSearchParams({
                 role: roleFilter.value,
+                stage: stageFilter ? stageFilter.value : '',
                 search: userSearch.value,
                 page: currentPage
             });
@@ -277,6 +292,12 @@
         }
 
         btnSearch.addEventListener('click', () => performSearch(1));
+        if (stageFilter) {
+            stageFilter.addEventListener('change', () => {
+                if (stageFilter.value) roleFilter.value = 'candidate';
+                performSearch(1);
+            });
+        }
         userSearch.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();

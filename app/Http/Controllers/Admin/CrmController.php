@@ -765,8 +765,9 @@ class CrmController extends Controller
         $whatsappService = app(KrayaWhatsAppService::class);
         $whatsappTemplates = $whatsappService->listTemplates(false);
         $whatsappMasterEnabled = $whatsappService->isMasterEnabled();
+        $emailTemplates = EmailTemplate::orderBy('name', 'asc')->get();
 
-        return view('admin.crm.index', compact('candidates', 'stats', 'sortField', 'sortDirection', 'subjects', 'qualifications', 'states', 'cities', 'lastBulkBatch', 'sharingFiles', 'whatsappTemplates', 'whatsappMasterEnabled'));
+        return view('admin.crm.index', compact('candidates', 'stats', 'sortField', 'sortDirection', 'subjects', 'qualifications', 'states', 'cities', 'lastBulkBatch', 'sharingFiles', 'whatsappTemplates', 'whatsappMasterEnabled', 'emailTemplates'));
     }
 
     public function show($id)
@@ -1004,7 +1005,7 @@ class CrmController extends Controller
 
     public function sendAgreementLink($id)
     {
-        $candidate = User::where('role', 'candidate')->findOrFail($id);
+        $candidate = User::where('role', 'candidate')->with('profile')->findOrFail($id);
 
         if (! $candidate->email) {
             return back()->with('error', 'Candidate does not have a valid email address.');
@@ -1017,7 +1018,43 @@ class CrmController extends Controller
                 new AgreementLinkMail($candidate, $signUrl)
             );
 
-            return back()->with('success', 'Agreement link has been emailed to '.$candidate->name.' ('.$candidate->email.').');
+            $profile = $candidate->profile ?: $candidate->profile()->firstOrCreate([]);
+            $sentCount = (int) ($profile->agreement_link_sent_count ?? 0) + 1;
+
+            if (Schema::hasColumn('candidate_profiles', 'agreement_link_sent_at')) {
+                $profile->update([
+                    'agreement_link_sent_at' => now(),
+                    'agreement_link_sent_by' => auth()->id(),
+                    'agreement_link_sent_count' => $sentCount,
+                ]);
+            }
+
+            CrmFollowUp::create([
+                'candidate_id' => $candidate->id,
+                'created_by' => auth()->id(),
+                'status' => 'closed',
+                'notes' => "Sent Agreement Signing Link (#{$sentCount}) to {$candidate->email}.",
+                'follow_up_date' => null,
+            ]);
+
+            DB::table('notifications')->insert([
+                'id' => Str::uuid()->toString(),
+                'type' => 'App\Notifications\AgreementLinkSent',
+                'notifiable_type' => 'App\Models\User',
+                'notifiable_id' => $candidate->id,
+                'data' => json_encode([
+                    'title' => 'Agreement Signature Required',
+                    'message' => 'Vedanta team has sent you the placement agreement link. Please sign digitally to complete onboarding.',
+                    'url' => route('candidate.wizard', ['step' => 1]),
+                ]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $wa = app(KrayaWhatsAppService::class);
+            $wa->sendEventTemplate('onboarding_agreement_reminder', $candidate->phone, $candidate->name, [$wa->firstName($candidate->name, 'Candidate')], $candidate->id, auth()->id());
+
+            return back()->with('success', "Agreement link emailed & tracked for {$candidate->name} ({$candidate->email}).");
         } catch (\Throwable $e) {
             Log::error('Send Agreement Link Error: '.$e->getMessage());
 
@@ -1604,10 +1641,21 @@ class CrmController extends Controller
             'excluded_ids' => 'nullable|array',
             'excluded_ids.*' => 'integer',
             'excluded_ids_csv' => 'nullable|string',
-            'notification_type' => 'required|in:status_reminder,custom_email',
+            'notification_type' => 'required|in:status_reminder,custom_email,saved_template',
             'custom_subject' => 'nullable|required_if:notification_type,custom_email|string|max:255',
             'custom_message' => 'nullable|required_if:notification_type,custom_email|string',
+            'email_template_id' => 'nullable|required_if:notification_type,saved_template|exists:email_templates,id',
+            'template_subject' => 'nullable|string|max:255',
+            'template_body' => 'nullable|string',
         ]);
+
+        $subjectForJob = $request->custom_subject;
+        $bodyForJob = $request->custom_message;
+        if ($request->notification_type === 'saved_template') {
+            $tmpl = EmailTemplate::findOrFail($request->email_template_id);
+            $subjectForJob = trim((string) $request->template_subject) ?: $tmpl->subject;
+            $bodyForJob = trim((string) $request->template_body) ?: $tmpl->body;
+        }
 
         $targetQuery = $this->resolveBulkCandidateQuery($request);
 
@@ -1644,14 +1692,14 @@ class CrmController extends Controller
         (clone $targetQuery)
             ->select('users.id')
             ->orderBy('users.id')
-            ->chunkById($chunkSize, function ($rows) use ($request, $batchKey, &$dispatchedChunks) {
+            ->chunkById($chunkSize, function ($rows) use ($request, $batchKey, $subjectForJob, $bodyForJob, &$dispatchedChunks) {
                 $ids = $rows->pluck('id')->all();
                 if (!empty($ids)) {
                     SendCandidateBulkNotificationChunkJob::dispatch(
                         $ids,
                         (string) $request->notification_type,
-                        $request->custom_subject,
-                        $request->custom_message,
+                        $subjectForJob,
+                        $bodyForJob,
                         $batchKey
                     );
                     $dispatchedChunks++;

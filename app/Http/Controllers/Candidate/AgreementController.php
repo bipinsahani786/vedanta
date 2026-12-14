@@ -133,6 +133,20 @@ class AgreementController extends Controller
         if (! $profile) {
             return null;
         }
+
+        $hasSigned = (bool) (
+            $profile->is_agreement_signed
+            || ! empty($profile->signature_data)
+            || ! empty($profile->signature_date_time)
+            || ! empty($profile->agreement_signed_at)
+            || $profile->is_manual_agreement
+        );
+
+        // Never auto-generate or mark an unsigned candidate as signed unless explicitly forced (e.g. after signing)
+        if (! $forceRegenerate && ! $hasSigned) {
+            return null;
+        }
+
         $profile->ensureIdsAssigned();
         $user = $profile->user;
         if (! $user) {
@@ -151,10 +165,11 @@ class AgreementController extends Controller
         }
 
         $fileName = self::generateDomPdfAgreement($user, $profile);
-        $profile->update([
-            'is_agreement_signed' => true,
-            'agreement_pdf_path' => $fileName,
-        ]);
+        $updates = ['agreement_pdf_path' => $fileName];
+        if ($hasSigned || $forceRegenerate) {
+            $updates['is_agreement_signed'] = true;
+        }
+        $profile->update($updates);
 
         return $fileName;
     }

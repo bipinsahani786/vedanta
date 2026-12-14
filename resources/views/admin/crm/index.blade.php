@@ -802,21 +802,52 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-text-dark/70 uppercase tracking-wider mb-2">Notification Type</label>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <label class="flex items-center gap-2 p-3 bg-secondary-bg rounded-xl border border-card-border cursor-pointer hover:border-accent-blue transition-all">
                             <input type="radio" name="notification_type" value="status_reminder" checked onclick="toggleNotificationFields('status_reminder')" class="text-accent-blue focus:ring-accent-blue">
                             <div class="text-xs">
                                 <div class="font-bold text-text-main">Status Reminders</div>
-                                <div class="text-[10px] text-text-dark/50">Auto-send pending step email</div>
+                                <div class="text-[10px] text-text-dark/50">Auto pending step mail</div>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-2 p-3 bg-secondary-bg rounded-xl border border-card-border cursor-pointer hover:border-accent-blue transition-all">
+                            <input type="radio" name="notification_type" value="saved_template" onclick="toggleNotificationFields('saved_template')" class="text-accent-blue focus:ring-accent-blue">
+                            <div class="text-xs">
+                                <div class="font-bold text-text-main">Saved Template</div>
+                                <div class="text-[10px] text-text-dark/50">Pick Email Template</div>
                             </div>
                         </label>
                         <label class="flex items-center gap-2 p-3 bg-secondary-bg rounded-xl border border-card-border cursor-pointer hover:border-accent-blue transition-all">
                             <input type="radio" name="notification_type" value="custom_email" onclick="toggleNotificationFields('custom_email')" class="text-accent-blue focus:ring-accent-blue">
                             <div class="text-xs">
                                 <div class="font-bold text-text-main">Custom Email</div>
-                                <div class="text-[10px] text-text-dark/50">Write custom email content</div>
+                                <div class="text-[10px] text-text-dark/50">Write custom text</div>
                             </div>
                         </label>
+                    </div>
+                </div>
+
+                <div id="savedTemplateFields" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-text-dark/70 mb-1">Choose Saved Email Template <span class="text-red-500">*</span></label>
+                        <select name="email_template_id" id="crmBulkEmailTemplateSelect" onchange="applyCrmBulkSavedTemplate(this.value)"
+                                class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-blue">
+                            <option value="">-- Select Saved Template ({{ ($emailTemplates ?? collect())->count() }}) --</option>
+                            @foreach(($emailTemplates ?? collect()) as $et)
+                                <option value="{{ $et->id }}">{{ $et->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-text-dark/70 mb-1">Email Subject <span class="text-red-500">*</span></label>
+                        <input type="text" name="template_subject" id="crmBulkTemplateSubject" placeholder="Subject auto-fills from template..."
+                               class="w-full bg-secondary-bg border border-card-border rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-text-dark/70 mb-1">Template HTML Body</label>
+                        <textarea name="template_body" id="crmBulkTemplateBody" rows="5" placeholder="HTML body auto-fills from selected template..."
+                                  class="w-full bg-secondary-bg border border-card-border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none focus:border-accent-blue"></textarea>
+                        <p class="text-[10px] text-text-dark/50 mt-1">Supports placeholders: {name}, {first_name}, {email}, {phone}, {category}, {subject}, {action_url}</p>
                     </div>
                 </div>
 
@@ -1265,13 +1296,22 @@
         document.getElementById('bulkAddToSharingModal').classList.add('hidden');
     }
 
+    const crmBulkEmailTemplatesMap = @json(isset($emailTemplates) ? $emailTemplates->keyBy('id') : []);
+
     function toggleNotificationFields(type) {
         const customFields = document.getElementById('customEmailFields');
-        if (type === 'custom_email') {
-            customFields.classList.remove('hidden');
-        } else {
-            customFields.classList.add('hidden');
-        }
+        const savedFields = document.getElementById('savedTemplateFields');
+        if (customFields) customFields.classList.toggle('hidden', type !== 'custom_email');
+        if (savedFields) savedFields.classList.toggle('hidden', type !== 'saved_template');
+    }
+
+    function applyCrmBulkSavedTemplate(id) {
+        const subj = document.getElementById('crmBulkTemplateSubject');
+        const body = document.getElementById('crmBulkTemplateBody');
+        const tmpl = crmBulkEmailTemplatesMap[id];
+        if (!tmpl) return;
+        if (subj) subj.value = tmpl.subject || '';
+        if (body) body.value = tmpl.body || '';
     }
 
     function openBulkWhatsAppModal() {
