@@ -64,8 +64,9 @@ class CandidateProfile extends Model
         }
 
         $isSigned = $this->is_agreement_signed
-            || ! empty($this->agreement_pdf_path)
-            || ! empty($this->signature_data);
+            || ! empty($this->signature_data)
+            || ! empty($this->signature_date_time)
+            || $this->is_manual_agreement;
 
         if ($isSigned) {
             if (! $this->is_agreement_signed) {
@@ -95,6 +96,7 @@ class CandidateProfile extends Model
         'signature_date_time' => 'datetime',
         'plan_started_at' => 'datetime',
         'agreement_signed_at' => 'datetime',
+        'agreement_link_sent_at' => 'datetime',
     ];
 
     /**

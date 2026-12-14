@@ -30,19 +30,23 @@
     {{-- Top Overview Metrics (Row of 4 Cards) --}}
     @php
         $hasPaid = $invoices->where('status', 'paid')->count() > 0;
-        $pendingInvoice = $invoices->whereIn('status', ['pending', 'overdue'])->first();
-        $hasPending = !is_null($pendingInvoice);
+        $pendingInvoices = $invoices->whereIn('status', ['pending', 'overdue']);
+        $pendingInvoice = $pendingInvoices->first();
+        $hasPending = $pendingInvoices->isNotEmpty();
+        $totalPendingDue = $pendingInvoices->sum(fn ($i) => max(0, ($i->amount + ($i->late_fee ?? 0)) - ($i->discount_amount ?? 0)));
 
-        if ($hasPaid) {
+        if ($hasPending) {
+            $statusText = $pendingInvoices->contains('status', 'overdue') ? 'Overdue Payment' : 'Pending Payment';
+            $statusSub = $pendingInvoices->count() > 1
+                ? $pendingInvoices->count() . ' invoices due: ₹' . number_format($totalPendingDue, 0)
+                : 'Invoice due: ₹' . number_format($totalPendingDue, 0);
+            $statusIcon = $pendingInvoices->contains('status', 'overdue') ? 'fa-exclamation-triangle' : 'fa-clock';
+            $statusColor = $pendingInvoices->contains('status', 'overdue') ? 'rose' : 'amber';
+        } elseif ($hasPaid) {
             $statusText = 'Paid & Cleared';
             $statusSub = 'All service charges cleared.';
             $statusIcon = 'fa-check-circle';
             $statusColor = 'emerald';
-        } elseif ($hasPending) {
-            $statusText = 'Pending Payment';
-            $statusSub = 'Invoice due: ₹' . number_format($pendingInvoice->amount + $pendingInvoice->late_fee, 0);
-            $statusIcon = 'fa-clock';
-            $statusColor = 'amber';
         } else {
             $statusText = 'Not Applicable Yet';
             $statusSub = 'Will be applicable after joining.';
@@ -181,6 +185,11 @@
                                     <span class="text-sm text-slate-400 line-through">₹{{ number_format($gross, 2) }}</span>
                                 @endif
                                 <span>₹{{ number_format($netPayable, 2) }}</span>
+                                @if(($pendingInvoice->late_fee ?? 0) > 0)
+                                    <span class="text-[11px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 rounded-md">
+                                        Base ₹{{ number_format($pendingInvoice->amount, 0) }} + Late Fee ₹{{ number_format($pendingInvoice->late_fee, 0) }}
+                                    </span>
+                                @endif
                                 @if($discount > 0)
                                     <span class="text-xs text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-md">
                                         -₹{{ number_format($discount, 0) }} ({{ number_format($coinsUsed, 0) }} coins used)

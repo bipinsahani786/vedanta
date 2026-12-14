@@ -30,6 +30,21 @@ class BulkEmailController extends Controller
             $query->whereIn('role', ['candidate', 'employer']);
         }
 
+        if ($request->filled('stage')) {
+            $stage = trim((string) $request->stage);
+            $query->where('role', 'candidate');
+            match ($stage) {
+                'completed' => $query->whereHas('profile', fn ($q) => $q->registrationCompleted()),
+                'signed' => $query->whereHas('profile', fn ($q) => $q->where('is_fee_paid', false)->where('is_agreement_signed', true)),
+                'pending_agreement' => $query->whereDoesntHave('profile', fn ($q) => $q->withSignedAgreement()),
+                'pending_fee' => $query->whereDoesntHave('profile', fn ($q) => $q->withPaidPlan()),
+                'pending_profile' => $query->whereDoesntHave('profile', fn ($q) => $q->withCompletedDetails()),
+                'active_paid' => $query->whereHas('profile', fn ($q) => $q->where('is_fee_paid', true)),
+                'pending_service_charge_dues' => $query->withPendingServiceChargeDues(),
+                default => null,
+            };
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {

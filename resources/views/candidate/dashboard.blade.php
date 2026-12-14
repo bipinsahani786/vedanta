@@ -212,6 +212,30 @@
         </div>
     @endif
 
+    @if(!$isAgreementSigned && $profile && $profile->agreement_link_sent_at)
+        <div class="rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-[#102050] to-[#0a1842] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                    <i class="fas fa-file-signature text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-950">Agreement Pending</span>
+                        <span class="text-[11px] text-amber-200/80 font-semibold">
+                            Link Sent on {{ $profile->agreement_link_sent_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}
+                        </span>
+                    </div>
+                    <h4 class="text-sm font-extrabold text-white mt-1">Action Required: Complete Digital Agreement Signature</h4>
+                    <p class="text-xs text-slate-300 mt-0.5">Our admin team has sent your placement agreement link. Please sign digitally so your profile can be verified and shortlisted by schools.</p>
+                </div>
+            </div>
+            <a href="{{ route('candidate.wizard', ['step' => ($profile->is_terms_agreed ? 2 : 1)]) }}"
+               class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-md transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <i class="fas fa-pen-nib"></i> Sign Agreement Now
+            </a>
+        </div>
+    @endif
+
     {{-- Top Welcome & Profile Strength Banner --}}
     <div id="tour-cand-hero" class="bg-gradient-to-r from-[#031544] via-[#092b7a] to-[#1e0e47] border border-blue-400/25 rounded-3xl p-6 sm:p-7 text-white shadow-[0_10px_35px_rgba(3,27,78,0.45)] relative overflow-hidden">
         {{-- Decorative ambient glow backlights --}}

@@ -54,7 +54,7 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
 
         $candidates = User::where('role', 'candidate')
             ->whereIn('id', $this->candidateIds)
-            ->with('profile')
+            ->with(['profile.category', 'profile.subject'])
             ->get();
 
         $sent = 0;
@@ -68,14 +68,24 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
             }
 
             try {
-                if ($this->notificationType === 'custom_email') {
+                if (in_array($this->notificationType, ['custom_email', 'saved_template'], true)) {
+                    $firstName = trim((string) explode(' ', trim((string) $user->name))[0]) ?: 'Candidate';
                     $replacements = [
                         '{name}' => $user->name ?? '',
                         '[name]' => $user->name ?? '',
+                        '{candidate_name}' => $user->name ?? '',
+                        '[candidate_name]' => $user->name ?? '',
+                        '{first_name}' => $firstName,
                         '{email}' => $user->email ?? '',
                         '[email]' => $user->email ?? '',
                         '{phone}' => $user->phone ?? '',
                         '[phone]' => $user->phone ?? '',
+                        '{category}' => $user->profile?->category?->name ?? 'Teaching',
+                        '[category]' => $user->profile?->category?->name ?? 'Teaching',
+                        '{subject}' => $user->profile?->subject?->name ?? 'Faculty',
+                        '[subject]' => $user->profile?->subject?->name ?? 'Faculty',
+                        '{action_url}' => route('candidate.dashboard'),
+                        '[action_url]' => route('candidate.dashboard'),
                     ];
 
                     $subject = str_replace(
@@ -83,14 +93,15 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
                         array_values($replacements),
                         (string) $this->customSubject
                     );
-                    $plainBody = str_replace(
+                    $rawBody = str_replace(
                         array_keys($replacements),
                         array_values($replacements),
                         (string) $this->customMessage
                     );
-                    $htmlBody = '<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">'
-                        . nl2br(e($plainBody))
-                        . '</div>';
+
+                    $htmlBody = $this->notificationType === 'saved_template'
+                        ? $rawBody
+                        : '<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">' . nl2br(e($rawBody)) . '</div>';
 
                     Mail::to($user->email)->sendNow(new DynamicTemplateMail($subject, $htmlBody));
                     $sent++;

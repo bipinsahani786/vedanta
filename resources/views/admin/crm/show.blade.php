@@ -237,6 +237,12 @@
                         @else
                             Profile details and agreement are completed. Registration plan fee payment is pending.
                         @endif
+                        @if(!$isAgrDone && $showProfile && $showProfile->agreement_link_sent_at)
+                            <span class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold">
+                                <i class="fas fa-paper-plane text-[10px]"></i>
+                                Agreement Link Sent {{ \Carbon\Carbon::parse($showProfile->agreement_link_sent_at)->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} ({{ (int) ($showProfile->agreement_link_sent_count ?? 1) }}x) — Pending Signature
+                            </span>
+                        @endif
                     </p>
                 </div>
             </div>
@@ -607,6 +613,8 @@
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-1">Fee Payment</div>
                     @if($candidate->profile->is_fee_paid)
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-green-100 text-green-800"><i class="fas fa-check-circle mr-1 text-[10px]"></i> Active / Paid</span>
+                    @elseif($candidate->profile->initial_fee_paid)
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800"><i class="fas fa-check-circle mr-1 text-[10px]"></i> Standard Initial Paid</span>
                     @else
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-yellow-100 text-yellow-800"><i class="fas fa-clock mr-1 text-[10px]"></i> Pending</span>
                     @endif
@@ -1262,13 +1270,20 @@
                         </div>
                     @else
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-yellow-50 text-yellow-700 rounded-full text-xs font-bold border border-yellow-200">
-                                <i class="fas fa-clock"></i> Not Signed
-                            </span>
+                            @if($candidate->profile && $candidate->profile->agreement_link_sent_at)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-bold border border-blue-200" title="Last sent {{ $candidate->profile->agreement_link_sent_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}">
+                                    <i class="fas fa-paper-plane"></i>
+                                    Link Sent ({{ (int) ($candidate->profile->agreement_link_sent_count ?? 1) }}x · {{ $candidate->profile->agreement_link_sent_at->timezone('Asia/Kolkata')->format('d M, h:i A') }}) · Pending
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-yellow-50 text-yellow-700 rounded-full text-xs font-bold border border-yellow-200">
+                                    <i class="fas fa-clock"></i> Not Signed (Link Not Sent)
+                                </span>
+                            @endif
                             <form action="{{ Route::has('admin.crm.candidate.send-agreement-link') ? route('admin.crm.candidate.send-agreement-link', $candidate->id) : url('/admin/crm/candidate/'.$candidate->id.'/send-agreement-link') }}" method="POST">
                                 @csrf
-                                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-full text-[11px] font-bold border border-blue-200 transition-colors cursor-pointer" title="Send email link to candidate to sign agreement">
-                                    <i class="fas fa-envelope"></i> Send Link
+                                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 text-white hover:bg-blue-700 rounded-full text-[11px] font-bold transition-colors cursor-pointer" title="Send email link to candidate to sign agreement">
+                                    <i class="fas fa-envelope"></i> {{ ($candidate->profile && $candidate->profile->agreement_link_sent_at) ? 'Resend Link' : 'Send Link' }}
                                 </button>
                             </form>
                             <a href="{{ Route::has('admin.crm.candidate.download-agreement') ? route('admin.crm.candidate.download-agreement', ['id' => $candidate->id, 'regenerate' => 1]) : url('/admin/crm/candidate/'.$candidate->id.'/download-agreement?regenerate=1') }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-full text-[11px] font-bold border border-indigo-200 transition-colors" title="Force generate Agreement PDF">
