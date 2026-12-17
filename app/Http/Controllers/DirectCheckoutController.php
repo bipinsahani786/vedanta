@@ -84,6 +84,10 @@ class DirectCheckoutController extends Controller
                         ->with('info', 'An account with this email/phone already has an active paid plan. Please login to view your dashboard.');
                 }
 
+                if (empty($existing->email_verified_at)) {
+                    $existing->forceFill(['email_verified_at' => now()])->save();
+                }
+
                 $user = $existing;
             } else {
                 $user = User::create([
@@ -93,6 +97,7 @@ class DirectCheckoutController extends Controller
                     'role' => 'candidate',
                     'password' => Hash::make(Str::random(16)),
                 ]);
+                $user->forceFill(['email_verified_at' => now()])->save();
 
                 CandidateProfile::create([
                     'user_id' => $user->id,

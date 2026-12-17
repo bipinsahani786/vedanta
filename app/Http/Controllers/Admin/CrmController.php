@@ -483,38 +483,57 @@ class CrmController extends Controller
                 $updates['signature_date_time'] = $profile?->signature_date_time ?? now();
             }
 
-            // Handle Manual Payment Collection
+            // Handle Manual Payment Collection (with strict anti-duplicate protection)
             $isFeePaid = $profile ? $profile->is_fee_paid : false;
+            $collectedAmount = (float) ($request->payment_amount ?? 0);
 
-            // BUG FIX: Added (float) $request->payment_amount > 0 guard.
-            // Previously a ₹0 amount with filled fields would also create a fake success transaction.
-            if (! $isFeePaid && $request->filled('payment_amount') && (float) $request->payment_amount > 0 && $request->filled('payment_method') && $request->filled('plan_type')) {
-                $paymentId = $request->payment_method . '-ADMIN-' . strtoupper(uniqid());
+            if (! $isFeePaid && $request->filled('payment_amount') && $collectedAmount > 0 && $request->filled('payment_method') && $request->filled('plan_type')) {
+                $recentOrSameRegTxn = PaymentTransaction::where('candidate_id', $user->id)
+                    ->where('type', 'registration_fee')
+                    ->where('status', 'success')
+                    ->where(function ($q) use ($collectedAmount) {
+                        $q->where('amount', '>=', 1000)
+                            ->orWhere(function ($sub) use ($collectedAmount) {
+                                $sub->where('amount', $collectedAmount)
+                                    ->where('created_at', '>=', now()->subMinutes(10));
+                            });
+                    })
+                    ->exists();
 
-                $updates['initial_fee_paid']           = true;
-                $updates['is_fee_paid']                = true;
-                $updates['paid_amount']                = (float) $request->payment_amount;
-                $updates['plan_type']                  = $request->plan_type;
-                $updates['total_allowed_applications'] = $request->plan_type === 'standard' ? 2 : 3;
-                $updates['plan_started_at']            = now();
-                $updates['payment_id']                 = $paymentId;
-                if ($isComplete || ($profile && $profile->hasCompletedProfileDetails())) {
-                    $updates['is_profile_complete']        = true;
-                    $updates['registration_completed_at']  = now();
+                if (! $recentOrSameRegTxn) {
+                    $paymentId = $request->payment_method . '-ADMIN-' . strtoupper(uniqid());
+                    $existingPaid = (float) ($profile?->paid_amount ?? 0);
+                    $newTotalPaid = $existingPaid + $collectedAmount;
+                    $resolvedPlan = ($newTotalPaid >= 1000 || $request->plan_type === 'premium') ? 'premium' : 'standard';
+                    $isFullPaid = $resolvedPlan === 'premium' || $newTotalPaid >= 1000;
+
+                    $updates['initial_fee_paid']           = true;
+                    $updates['is_fee_paid']                = $isFullPaid;
+                    $updates['paid_amount']                = $newTotalPaid;
+                    $updates['pending_amount']             = $isFullPaid ? max(0, (float) ($profile?->pending_amount ?? 0) - $collectedAmount) : max(0, 1000 - $newTotalPaid);
+                    $updates['plan_type']                  = $resolvedPlan;
+                    $updates['total_allowed_applications'] = $resolvedPlan === 'standard' ? 2 : 3;
+                    $updates['plan_started_at']            = $profile?->plan_started_at ?? now();
+                    $updates['payment_id']                 = $paymentId;
+                    if ($isComplete || ($profile && $profile->hasCompletedProfileDetails())) {
+                        $updates['is_profile_complete']        = true;
+                        $updates['registration_completed_at']  = $profile?->registration_completed_at ?? now();
+                    }
+
+                    PaymentTransaction::create([
+                        'candidate_id'     => $user->id,
+                        'transaction_id'   => $paymentId,
+                        'amount'           => $collectedAmount,
+                        'type'             => 'registration_fee',
+                        'status'           => 'success',
+                        'gateway_response' => [
+                            'note'           => 'Manually collected by Admin',
+                            'admin_notes'    => $request->payment_notes,
+                            'payment_method' => $request->payment_method,
+                            'plan_type'      => $resolvedPlan,
+                        ],
+                    ]);
                 }
-
-                PaymentTransaction::create([
-                    'candidate_id'     => $user->id,
-                    'transaction_id'   => $paymentId,
-                    'amount'           => (float) $request->payment_amount,
-                    'type'             => 'registration_fee',
-                    'status'           => 'success',
-                    'gateway_response' => [
-                        'note'           => 'Manually collected by Admin',
-                        'admin_notes'    => $request->payment_notes,
-                        'payment_method' => $request->payment_method,
-                    ],
-                ]);
             }
 
             if ($profile) {
@@ -1840,6 +1859,121 @@ class CrmController extends Controller
         }
 
         return back()->with('error', 'Failed to process payment fulfillment.');
+    }
+
+    public function verifyEmail($id)
+    {
+        $candidate = User::where('role', 'candidate')->findOrFail($id);
+        if (empty($candidate->email_verified_at)) {
+            $candidate->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return back()->with('success', "Email marked as verified for {$candidate->name}.");
+    }
+
+    public function updateQuota(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'used_applications' => 'required|integer|min:0|max:50',
+            'total_allowed_applications' => 'required|integer|min:0|max:50',
+            'quota_notes' => 'nullable|string|max:500',
+        ]);
+
+        $candidate = User::where('role', 'candidate')->with('profile')->findOrFail($id);
+        $profile = $candidate->profile ?: $candidate->profile()->firstOrCreate([]);
+
+        $oldUsed = (int) ($profile->used_applications ?? 0);
+        $oldAllowed = (int) ($profile->total_allowed_applications ?? 0);
+
+        $profile->update([
+            'used_applications' => (int) $validated['used_applications'],
+            'total_allowed_applications' => (int) $validated['total_allowed_applications'],
+        ]);
+
+        CrmFollowUp::create([
+            'candidate_id' => $candidate->id,
+            'created_by' => auth()->id(),
+            'status' => 'closed',
+            'notes' => "Quota adjusted by Admin: {$oldUsed}/{$oldAllowed} → {$validated['used_applications']}/{$validated['total_allowed_applications']}"
+                . (! empty($validated['quota_notes']) ? ' (' . trim($validated['quota_notes']) . ')' : ''),
+            'follow_up_date' => null,
+        ]);
+
+        return back()->with('success', 'Candidate applications quota updated successfully.');
+    }
+
+    public function recordRefund(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'refund_amount' => 'required|numeric|min:1',
+            'refund_reason' => 'required|string|max:500',
+            'action_mode' => 'required|in:keep_plan,downgrade_standard,revoke_plan',
+            'used_applications' => 'nullable|integer|min:0|max:50',
+            'total_allowed_applications' => 'nullable|integer|min:0|max:50',
+        ]);
+
+        $candidate = User::where('role', 'candidate')->with('profile')->findOrFail($id);
+        $profile = $candidate->profile ?: $candidate->profile()->firstOrCreate([]);
+
+        $refundAmount = (float) $validated['refund_amount'];
+        $currentPaid = (float) ($profile->paid_amount ?? 0);
+        $newPaid = max(0.0, $currentPaid - $refundAmount);
+        $newRefundedTotal = (float) ($profile->refunded_amount ?? 0) + $refundAmount;
+
+        $updates = [
+            'paid_amount' => $newPaid,
+            'refunded_amount' => $newRefundedTotal,
+            'refund_reason' => trim($validated['refund_reason']),
+            'refunded_at' => now(),
+            'refunded_by' => auth()->id(),
+        ];
+
+        if ($request->filled('used_applications')) {
+            $updates['used_applications'] = (int) $validated['used_applications'];
+        }
+
+        if ($validated['action_mode'] === 'revoke_plan') {
+            $updates['initial_fee_paid'] = false;
+            $updates['is_fee_paid'] = false;
+            $updates['total_allowed_applications'] = $request->filled('total_allowed_applications')
+                ? (int) $validated['total_allowed_applications']
+                : 0;
+        } elseif ($validated['action_mode'] === 'downgrade_standard') {
+            $updates['plan_type'] = 'standard';
+            $updates['is_fee_paid'] = false;
+            $updates['initial_fee_paid'] = $newPaid >= 500;
+            $updates['total_allowed_applications'] = $request->filled('total_allowed_applications')
+                ? (int) $validated['total_allowed_applications']
+                : 2;
+        } elseif ($request->filled('total_allowed_applications')) {
+            $updates['total_allowed_applications'] = (int) $validated['total_allowed_applications'];
+        }
+
+        $profile->update($updates);
+
+        CrmFollowUp::create([
+            'candidate_id' => $candidate->id,
+            'created_by' => auth()->id(),
+            'status' => 'closed',
+            'notes' => 'Refund recorded: ₹' . number_format($refundAmount, 2) . ' (' . str_replace('_', ' ', $validated['action_mode']) . '). Reason: ' . trim($validated['refund_reason']),
+            'follow_up_date' => null,
+        ]);
+
+        DB::table('notifications')->insert([
+            'id' => Str::uuid()->toString(),
+            'type' => 'App\Notifications\RefundProcessed',
+            'notifiable_type' => 'App\Models\User',
+            'notifiable_id' => $candidate->id,
+            'data' => json_encode([
+                'title' => 'Refund Recorded',
+                'message' => 'A refund of ₹' . number_format($refundAmount, 2) . ' has been processed for your account.',
+                'url' => route('candidate.payment.show'),
+            ]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Refund of ₹' . number_format($refundAmount, 2) . ' recorded and candidate quota/plan updated.');
     }
 
     public function destroyInvoice($invoiceId)

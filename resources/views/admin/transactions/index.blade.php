@@ -68,17 +68,26 @@
     <table class="w-full text-left border-collapse admin-table">
         <thead>
             <tr>
+                <th class="w-10 text-center">
+                    <input type="checkbox" data-bulk-master="transactions" onchange="AdminBulk.toggleAll('transactions', this)"
+                           class="w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer" title="Select All">
+                </th>
                 <th>Transaction ID</th>
                 <th>Candidate</th>
                 <th>Type</th>
                 <th>Amount</th>
                 <th>Status</th>
                 <th>Date</th>
+                <th class="text-right">Action</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-card-border">
             @forelse($transactions as $txn)
             <tr class="group hover:bg-secondary-bg/20 transition-colors">
+                <td class="text-center">
+                    <input type="checkbox" data-bulk-cb="transactions" value="{{ $txn->id }}" onchange="AdminBulk.toggleItem('transactions', this)"
+                           class="w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer">
+                </td>
                 <td>
                     <div class="font-mono text-xs text-text-main font-bold">{{ $txn->transaction_id ?? 'N/A' }}</div>
                     @if($txn->gateway_response)
@@ -124,10 +133,20 @@
                 <td class="text-text-dark/60 text-sm">
                     {{ $txn->created_at->format('d M, Y h:i A') }}
                 </td>
+                <td class="text-right">
+                    <form action="{{ route('admin.transactions.destroy', $txn->id) }}" method="POST" class="inline"
+                          onsubmit="return confirm('Delete transaction {{ $txn->transaction_id }}? If it is a duplicate registration payment, the candidate plan/revenue will automatically recalculate.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold rounded-lg transition-colors cursor-pointer" title="Delete Transaction">
+                            <i class="fas fa-trash-alt mr-1"></i> Delete
+                        </button>
+                    </form>
+                </td>
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="py-16 text-center">
+                <td colspan="8" class="py-16 text-center">
                     <p class="text-text-main font-bold text-lg mb-1">No transactions found</p>
                     <p class="text-text-dark/40 text-sm">Try adjusting your filters.</p>
                 </td>
@@ -142,5 +161,14 @@
     {{ $transactions->links('pagination::tailwind') }}
 </div>
 @endif
+
+@include('admin.partials.bulk-select', [
+    'scope' => 'transactions',
+    'actionUrl' => route('admin.transactions.bulk-action'),
+    'itemLabel' => 'Transactions',
+    'buttons' => [
+        ['action' => 'delete', 'label' => 'Delete Selected', 'icon' => 'fa-trash-alt', 'class' => 'bg-rose-600 hover:bg-rose-700 text-white', 'confirm' => 'Delete selected transaction(s)? Candidate profiles & dashboard revenue will automatically recalculate.'],
+    ],
+])
 
 @endsection

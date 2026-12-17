@@ -574,6 +574,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/crm/candidate/{id}/download-agreement', [CrmController::class, 'downloadAgreement'])->name('crm.candidate.download-agreement');
     Route::get('/crm/candidate/{id}/preview-agreement', [CrmController::class, 'previewAgreement'])->name('crm.candidate.preview-agreement');
     Route::post('/crm/candidate/{id}/fulfill-payment', [CrmController::class, 'manualPaymentFulfill'])->name('crm.candidate.fulfill-payment');
+    Route::post('/crm/candidate/{id}/verify-email', [CrmController::class, 'verifyEmail'])->name('crm.candidate.verify-email');
+    Route::put('/crm/candidate/{id}/quota', [CrmController::class, 'updateQuota'])->name('crm.candidate.quota');
+    Route::post('/crm/candidate/{id}/refund', [CrmController::class, 'recordRefund'])->name('crm.candidate.refund');
 
     // Standalone Agreements (No candidate registration/payment prerequisite)
     Route::get('/agreements', [StandaloneAgreementController::class, 'index'])->name('standalone-agreements.index');
@@ -639,6 +642,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/whatsapp/send-test', [WhatsAppSettingsController::class, 'sendTest'])->name('whatsapp-settings.send-test');
     Route::post('/applications/{id}/share-review', [App\Http\Controllers\Admin\ApplicationController::class, 'shareReview'])->name('applications.share-review');
     Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::delete('/transactions/{id}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
+    Route::post('/transactions/bulk-action', [TransactionController::class, 'bulkAction'])->name('transactions.bulk-action');
 
     // Contact Leads
     Route::get('/leads', [ContactLeadController::class, 'index'])->name('leads.index');
