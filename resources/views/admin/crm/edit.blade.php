@@ -299,7 +299,17 @@
         <!-- Section 5: Plan & Payment Collection -->
         <div>
             <h3 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-2 mb-4">5. Collect Payment (Optional)</h3>
-            <p class="text-sm text-gray-500 mb-4">Fill this section only if you are collecting the registration fee manually now.</p>
+            @if($profile->initial_fee_paid || ($profile->paid_amount ?? 0) > 0)
+                <div class="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                    <i class="fas fa-exclamation-triangle text-amber-600"></i>
+                    <span>
+                        Candidate already has <strong>₹{{ number_format($profile->paid_amount ?? 0) }}</strong> paid ({{ ucfirst($profile->plan_type ?? 'standard') }} Plan).
+                        Leave the fields below empty unless you are collecting an <strong>additional</strong> upgrade balance.
+                    </span>
+                </div>
+            @else
+                <p class="text-sm text-gray-500 mb-4">Fill this section only if you are collecting the registration fee manually now.</p>
+            @endif
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-blue-50/30 p-6 rounded-xl border border-blue-100">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Select Subscription Plan</label>

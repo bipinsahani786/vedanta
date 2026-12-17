@@ -19,12 +19,14 @@ class DashboardController extends Controller
         $fromDate = $request->input('from_date');
         $toDate = $request->input('to_date');
 
-        // Registration Revenue (Paid registration fees)
+        // Registration Revenue (Paid registration fees minus refunds)
         $registrationTxnRevenue = PaymentTransaction::where('status', 'success')
             ->where('type', 'registration_fee')
             ->sum('amount');
         $registrationProfileRevenue = CandidateProfile::where('is_fee_paid', true)->sum('paid_amount');
-        $registrationRevenue = $registrationTxnRevenue > 0 ? $registrationTxnRevenue : $registrationProfileRevenue;
+        $grossRegistrationRevenue = $registrationTxnRevenue > 0 ? $registrationTxnRevenue : $registrationProfileRevenue;
+        $totalRefundedAmount = (float) (CandidateProfile::sum('refunded_amount') ?? 0);
+        $registrationRevenue = max(0, $grossRegistrationRevenue - $totalRefundedAmount);
         
         // Service Charge Revenue (Paid service charges)
         $serviceChargeRevenue = ServiceChargeInvoice::where('status', 'paid')->sum('amount');

@@ -344,9 +344,17 @@
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Account &amp; Email</div>
-                    <div class="text-xs font-bold {{ $candidate->is_active ? 'text-emerald-700' : 'text-red-600' }}">
-                        {{ $candidate->is_active ? 'Active Account' : 'Inactive' }}
+                    <div class="text-xs font-bold {{ $candidate->is_active ? 'text-emerald-700' : 'text-red-600' }} flex items-center flex-wrap gap-1.5">
+                        <span>{{ $candidate->is_active ? 'Active Account' : 'Inactive' }}</span>
                         <span class="text-gray-400 font-normal">· {{ $candidate->email_verified_at ? 'Email Verified' : 'Email Unverified' }}</span>
+                        @if(!$candidate->email_verified_at)
+                            <form action="{{ route('admin.crm.candidate.verify-email', $candidate->id) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-[10px] font-bold cursor-pointer" title="Mark email verified so candidate isn't blocked">
+                                    Verify Email
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
@@ -603,9 +611,14 @@
         <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-5">
             <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
                 <h4 class="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Plan &amp; Transaction</h4>
-                <button type="button" onclick="document.getElementById('manualPaymentModal').style.display='flex'" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold border border-emerald-200 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer">
-                    <i class="fas fa-arrow-up"></i> Manual Upgrade / Payment
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="document.getElementById('refundModal').style.display='flex'" class="px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg text-xs font-bold border border-rose-200 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <i class="fas fa-undo-alt"></i> Record Refund
+                    </button>
+                    <button type="button" onclick="document.getElementById('manualPaymentModal').style.display='flex'" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold border border-emerald-200 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <i class="fas fa-arrow-up"></i> Manual Upgrade / Payment
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -646,10 +659,21 @@
                             Service Charge Due: ₹{{ number_format($duesBreakdown['service_charge_due']) }}
                         </div>
                     @endif
+                    @if(($candidate->profile->refunded_amount ?? 0) > 0)
+                        <div class="text-[11px] font-bold text-purple-700 mt-0.5" title="{{ $candidate->profile->refund_reason ?? '' }}">
+                            Refunded: ₹{{ number_format($candidate->profile->refunded_amount) }}
+                        </div>
+                    @endif
                 </div>
-                <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
-                    <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Applications Quota</div>
-                    <div class="text-xs font-bold text-gray-800">{{ $candidate->profile->used_applications ?? 0 }} / {{ $candidate->profile->total_allowed_applications ?? 0 }} Used</div>
+                <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Applications Quota</div>
+                        <div class="text-xs font-bold text-gray-800">{{ $candidate->profile->used_applications ?? 0 }} / {{ $candidate->profile->total_allowed_applications ?? 0 }} Used</div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('editQuotaModal').style.display='flex'"
+                            class="px-2 py-1 bg-white hover:bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-[10px] font-bold cursor-pointer">
+                        <i class="fas fa-sliders-h"></i> Edit
+                    </button>
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Plan Start / Validity</div>
@@ -1538,6 +1562,92 @@
                     <span>Confirm &amp; Upgrade Plan</span>
                 </button>
             </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Applications Quota Modal -->
+<div id="editQuotaModal" style="display: none;" class="fixed inset-0 z-[9999] bg-gray-900/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative">
+        <button type="button" onclick="document.getElementById('editQuotaModal').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 font-bold text-lg cursor-pointer">&times;</button>
+        <h3 class="text-lg font-extrabold text-gray-900 mb-1 flex items-center gap-2">
+            <i class="fas fa-sliders-h text-blue-600"></i> Adjust Applications Quota
+        </h3>
+        <p class="text-xs text-gray-500 mb-4">Adjust how many applications {{ $candidate->name }} has used vs. is allowed.</p>
+
+        <form action="{{ route('admin.crm.candidate.quota', $candidate->id) }}" method="POST" class="space-y-4">
+            @csrf
+            @method('PUT')
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Applications Used</label>
+                    <input type="number" name="used_applications" min="0" max="50" value="{{ (int) ($candidate->profile->used_applications ?? 0) }}" required
+                           class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Total Allowed Limit</label>
+                    <input type="number" name="total_allowed_applications" min="0" max="50" value="{{ (int) ($candidate->profile->total_allowed_applications ?? 0) }}" required
+                           class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Reason / Admin Note</label>
+                <input type="text" name="quota_notes" placeholder="e.g. Adjusted after partial refund / bonus slot"
+                       class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm cursor-pointer">
+                Save Quota Settings
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Record Candidate Refund Modal -->
+<div id="refundModal" style="display: none;" class="fixed inset-0 z-[9999] bg-gray-900/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 relative">
+        <button type="button" onclick="document.getElementById('refundModal').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 font-bold text-lg cursor-pointer">&times;</button>
+        <h3 class="text-lg font-extrabold text-gray-900 mb-1 flex items-center gap-2">
+            <i class="fas fa-undo-alt text-rose-600"></i> Issue / Record Candidate Refund
+        </h3>
+        <p class="text-xs text-gray-500 mb-4">Currently Paid: <strong>₹{{ number_format($candidate->profile->paid_amount ?? 0) }}</strong> · Applications Used: <strong>{{ (int) ($candidate->profile->used_applications ?? 0) }}/{{ (int) ($candidate->profile->total_allowed_applications ?? 0) }}</strong></p>
+
+        <form action="{{ route('admin.crm.candidate.refund', $candidate->id) }}" method="POST" class="space-y-4">
+            @csrf
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Refund Amount (₹) *</label>
+                    <input type="number" name="refund_amount" step="0.01" min="1" value="{{ (float) ($candidate->profile->paid_amount ?? 500) }}" required
+                           class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Plan Action *</label>
+                    <select name="action_mode" required class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                        <option value="revoke_plan">Revoke Plan Access (0 Limit)</option>
+                        <option value="downgrade_standard">Downgrade to Standard</option>
+                        <option value="keep_plan">Keep Plan Active</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Set Used Applications</label>
+                    <input type="number" name="used_applications" min="0" max="50" value="{{ (int) ($candidate->profile->used_applications ?? 0) }}"
+                           class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Set Allowed Limit</label>
+                    <input type="number" name="total_allowed_applications" min="0" max="50" placeholder="Auto or custom"
+                           class="w-full rounded-xl border-gray-300 text-sm py-2 px-3">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Refund Reason *</label>
+                <textarea name="refund_reason" rows="2" required placeholder="e.g. Partial refund after 1 application used"
+                          class="w-full rounded-xl border-gray-300 text-sm py-2 px-3"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-sm cursor-pointer">
+                Confirm Refund &amp; Update Profile
+            </button>
         </form>
     </div>
 </div>

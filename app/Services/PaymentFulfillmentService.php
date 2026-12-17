@@ -383,6 +383,10 @@ class PaymentFulfillmentService
             ];
         }
 
+        if ($user && empty($user->email_verified_at)) {
+            $user->forceFill(['email_verified_at' => now()])->saveQuietly();
+        }
+
         // 3. Post-Fulfillment Side Effects (Wrapped safely so failures do not affect plan upgrade)
         try {
             if (str_starts_with($transactionId, 'SC_')) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PaymentTransaction;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class TransactionController extends Controller
@@ -41,5 +42,89 @@ class TransactionController extends Controller
         $transactions = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.transactions.index', compact('transactions', 'stats'));
+    }
+
+    public function destroy($id)
+    {
+        $txn = PaymentTransaction::findOrFail($id);
+        $candidateId = $txn->candidate_id;
+        $wasSuccessReg = ($txn->status === 'success' && $txn->type === 'registration_fee');
+
+        $txn->delete();
+
+        if ($wasSuccessReg && $candidateId) {
+            $this->recalculateCandidatePlanFromTransactions((int) $candidateId);
+        }
+
+        return back()->with('success', 'Transaction deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $request->validate([
+            'action' => 'required|in:delete',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $txns = PaymentTransaction::whereIn('id', array_map('intval', $request->ids))->get();
+        if ($txns->isEmpty()) {
+            return back()->with('warning', 'No transactions found for deletion.');
+        }
+
+        $affectedCandidateIds = $txns
+            ->where('status', 'success')
+            ->where('type', 'registration_fee')
+            ->pluck('candidate_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $deletedCount = PaymentTransaction::whereIn('id', $txns->pluck('id')->all())->delete();
+
+        foreach ($affectedCandidateIds as $cid) {
+            $this->recalculateCandidatePlanFromTransactions((int) $cid);
+        }
+
+        return back()->with('success', "{$deletedCount} transaction(s) deleted cleanly.");
+    }
+
+    protected function recalculateCandidatePlanFromTransactions(int $candidateId): void
+    {
+        $candidate = User::with('profile')->find($candidateId);
+        $profile = $candidate?->profile;
+        if (! $profile) {
+            return;
+        }
+
+        $remainingSuccess = PaymentTransaction::where('candidate_id', $candidateId)
+            ->where('type', 'registration_fee')
+            ->where('status', 'success')
+            ->latest()
+            ->get();
+
+        $remainingSum = (float) $remainingSuccess->sum('amount');
+        $latestTxn = $remainingSuccess->first();
+
+        if ($remainingSuccess->isEmpty()) {
+            $profile->update([
+                'initial_fee_paid' => false,
+                'is_fee_paid' => false,
+                'paid_amount' => 0,
+                'payment_id' => null,
+            ]);
+            return;
+        }
+
+        $isFullPremium = $remainingSum >= 1000;
+        $profile->update([
+            'initial_fee_paid' => true,
+            'is_fee_paid' => $isFullPremium,
+            'plan_type' => $isFullPremium ? 'premium' : 'standard',
+            'total_allowed_applications' => $isFullPremium ? 3 : 2,
+            'paid_amount' => $remainingSum,
+            'payment_id' => $latestTxn?->transaction_id,
+        ]);
     }
 }
