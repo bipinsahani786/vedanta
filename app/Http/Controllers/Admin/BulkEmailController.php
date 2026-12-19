@@ -46,10 +46,16 @@ class BulkEmailController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $search = \App\Support\AdminSearchHelper::term($request->search);
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('profile', fn ($pq) => $pq->where('vpa_id', 'like', "%{$search}%"))
+                    ->orWhereHas('employerProfile', fn ($ep) => $ep->where('school_name', 'like', "%{$search}%"));
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('users.id', $numId);
+                }
             });
         }
 

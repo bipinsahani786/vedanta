@@ -130,7 +130,7 @@
                                 <h4 class="text-xs font-semibold text-text-main/50 uppercase tracking-wider mb-3">
                                     Identity Verification Photo
                                 </h4>
-                                <img src="{{ asset('storage/' . $profile->live_photo_path) }}" alt="Live Photo" class="h-20 w-auto rounded-lg object-cover mb-3 border border-card-border">
+                                <img src="{{ asset('storage/' . $profile->live_photo_path) }}?v={{ $profile->updated_at?->timestamp ?? time() }}" alt="Live Photo" class="h-20 w-auto rounded-lg object-cover mb-3 border border-card-border">
                                 
                                 <div class="text-xs text-text-dark/50 mt-4 pt-4 border-t border-card-border">
                                     <span class="block text-text-dark/30 mb-0.5">Location Captured</span>
@@ -147,11 +147,14 @@
                         </div>
 
                         <div class="mt-6 flex flex-wrap items-center gap-3">
-                            <a href="{{ route('candidate.agreement.preview') }}" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-blue text-white font-medium rounded-lg hover:bg-accent-blue/90 shadow-md shadow-accent-blue/20 transition-all text-sm">
+                            <a href="{{ route('candidate.agreement.preview') }}?v={{ $profile->updated_at?->timestamp ?? time() }}" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-blue text-white font-medium rounded-lg hover:bg-accent-blue/90 shadow-md shadow-accent-blue/20 transition-all text-sm">
                                 <i class="fas fa-eye"></i> View Live PDF Preview
                             </a>
                             <a href="{{ route('candidate.agreement.download') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-blue/10 text-accent-blue font-medium rounded-lg hover:bg-accent-blue/20 transition-colors text-sm">
                                 <i class="fas fa-file-download"></i> Download PDF
+                            </a>
+                            <a href="{{ route('candidate.agreement.show', ['sign' => 1]) }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium rounded-lg hover:bg-amber-500/25 transition-colors text-sm">
+                                <i class="fas fa-camera"></i> Re-sign / Update Photo
                             </a>
                         </div>
                     </div>
@@ -162,6 +165,38 @@
                 <form action="{{ route('candidate.agreement.sign') }}" method="POST" id="signature-form">
                 @csrf
                 <input type="hidden" name="signature" id="signature-data">
+                <input type="hidden" name="live_photo" id="resign-live-photo">
+                <input type="hidden" name="latitude" id="resign-latitude">
+                <input type="hidden" name="longitude" id="resign-longitude">
+
+                <div class="mb-6 bg-secondary-bg/30 border border-card-border rounded-xl p-5">
+                    <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-lg bg-accent-blue/15 text-accent-blue flex items-center justify-center text-xs"><i class="fas fa-camera"></i></span>
+                            <div>
+                                <h3 class="text-sm font-bold text-text-main">Update Live Verification Photo (Optional)</h3>
+                                <p class="text-xs text-text-dark/50 mt-0.5">Capture a clearer live camera photo to replace the existing agreement photo.</p>
+                            </div>
+                        </div>
+                        <span id="resign-location-status" class="text-[11px] font-semibold text-text-dark/50"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <video id="resign-video" autoplay playsinline class="hidden w-48 h-36 rounded-xl object-cover border border-card-border bg-black"></video>
+                        <canvas id="resign-photo-canvas" class="hidden"></canvas>
+                        <img id="resign-photo-preview" src="{{ $profile->live_photo_path ? asset('storage/' . $profile->live_photo_path) . '?v=' . ($profile->updated_at?->timestamp ?? time()) : '' }}" alt="Preview" class="{{ $profile->live_photo_path ? '' : 'hidden' }} w-32 h-32 rounded-xl object-cover border border-card-border">
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="resign-start-camera" class="px-4 py-2 rounded-lg bg-accent-blue hover:bg-accent-blue/90 text-white text-xs font-bold cursor-pointer">
+                                <i class="fas fa-video mr-1"></i> Open Camera
+                            </button>
+                            <button type="button" id="resign-capture-photo" class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                                <i class="fas fa-camera mr-1"></i> Capture Photo
+                            </button>
+                            <button type="button" id="resign-get-location" class="px-4 py-2 rounded-lg bg-secondary-bg border border-card-border hover:bg-card-border/50 text-text-main text-xs font-bold cursor-pointer">
+                                <i class="fas fa-map-marker-alt mr-1"></i> Update Location
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="mb-6">
                     <div class="flex items-center gap-3 mb-4">
@@ -283,6 +318,72 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         signatureDataInput.value = canvas.toDataURL('image/png');
     });
+
+    // Optional Live Camera & Location Update for Re-signing
+    const startCamBtn = document.getElementById('resign-start-camera');
+    const captureBtn = document.getElementById('resign-capture-photo');
+    const videoEl = document.getElementById('resign-video');
+    const photoCanvas = document.getElementById('resign-photo-canvas');
+    const photoPreview = document.getElementById('resign-photo-preview');
+    const livePhotoInput = document.getElementById('resign-live-photo');
+    const locBtn = document.getElementById('resign-get-location');
+    const locStatus = document.getElementById('resign-location-status');
+    let camStream = null;
+
+    if (startCamBtn && videoEl && captureBtn) {
+        startCamBtn.addEventListener('click', async () => {
+            try {
+                camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                videoEl.srcObject = camStream;
+                videoEl.classList.remove('hidden');
+                captureBtn.classList.remove('hidden');
+                startCamBtn.classList.add('hidden');
+            } catch (err) {
+                alert('Unable to access camera. Please allow camera permission and try again.');
+            }
+        });
+
+        captureBtn.addEventListener('click', () => {
+            const w = videoEl.videoWidth || 640;
+            const h = videoEl.videoHeight || 480;
+            photoCanvas.width = w;
+            photoCanvas.height = h;
+            photoCanvas.getContext('2d').drawImage(videoEl, 0, 0, w, h);
+            const dataUrl = photoCanvas.toDataURL('image/jpeg', 0.85);
+            livePhotoInput.value = dataUrl;
+            photoPreview.src = dataUrl;
+            photoPreview.classList.remove('hidden');
+            if (camStream) {
+                camStream.getTracks().forEach(t => t.stop());
+                camStream = null;
+            }
+            videoEl.classList.add('hidden');
+            captureBtn.classList.add('hidden');
+            startCamBtn.innerHTML = '<i class="fas fa-redo mr-1"></i> Retake Photo';
+            startCamBtn.classList.remove('hidden');
+        });
+    }
+
+    if (locBtn) {
+        locBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                locStatus.textContent = 'Geolocation not supported';
+                return;
+            }
+            locStatus.textContent = 'Fetching location...';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('resign-latitude').value = pos.coords.latitude.toFixed(7);
+                    document.getElementById('resign-longitude').value = pos.coords.longitude.toFixed(7);
+                    locStatus.textContent = 'Location updated ✓';
+                    locStatus.classList.add('text-emerald-400');
+                },
+                () => {
+                    locStatus.textContent = 'Location permission denied';
+                }
+            );
+        });
+    }
 });
 </script>
 @endpush

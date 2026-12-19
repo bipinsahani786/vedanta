@@ -157,6 +157,34 @@ class StandaloneAgreementSignController extends Controller
 
         $this->pdfService->generateAndStore($agreement);
 
+        // Sync updated photo, signature & verification data to matching candidate profile if one exists
+        try {
+            $matchingCandidate = User::where('role', 'candidate')
+                ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $agreement->recipient_email))])
+                ->with('profile')
+                ->first();
+
+            if ($matchingCandidate && $matchingCandidate->profile) {
+                $candProfile = $matchingCandidate->profile;
+                $candProfile->update([
+                    'is_agreement_signed' => true,
+                    'signature_type' => $agreement->signature_type,
+                    'signature_data' => $agreement->signature_data,
+                    'signature_date_time' => $agreement->signed_at ?: now(),
+                    'agreement_signed_at' => $agreement->signed_at ?: now(),
+                    'signature_ip_address' => $agreement->signer_ip,
+                    'signature_device_info' => $agreement->signer_user_agent,
+                    'live_photo_path' => $agreement->live_photo_path,
+                    'latitude' => $agreement->latitude,
+                    'longitude' => $agreement->longitude,
+                ]);
+                $candProfile->refresh();
+                \App\Http\Controllers\Candidate\AgreementController::ensureAgreementPdfExists($candProfile, true);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed syncing standalone agreement to candidate profile: ' . $e->getMessage());
+        }
+
         try {
             Mail::to($agreement->recipient_email)->send(new StandaloneAgreementMail($agreement->fresh(), 'signed_copy'));
         } catch (\Throwable $e) {

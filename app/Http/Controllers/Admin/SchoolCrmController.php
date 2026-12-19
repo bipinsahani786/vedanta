@@ -27,20 +27,24 @@ class SchoolCrmController extends Controller
     {
         $query = User::where('role', 'employer');
 
-        if ($search = trim((string) $request->input('search', ''))) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhereHas('employerProfile', function ($ep) use ($search) {
                         $ep->where('school_name', 'like', "%{$search}%")
                             ->orWhere('contact_person', 'like', "%{$search}%")
                             ->orWhere('address', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('jobPosts', function ($jp) use ($search) {
+                        $jp->where('title', 'like', "%{$search}%")
+                            ->orWhere('school_name', 'like', "%{$search}%");
                     });
 
-                $cleanId = ltrim($search, '#');
-                if (is_numeric($cleanId)) {
-                    $q->orWhere('users.id', (int) $cleanId);
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('users.id', $numId);
                 }
             });
         }

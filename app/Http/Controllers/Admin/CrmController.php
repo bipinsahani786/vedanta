@@ -537,6 +537,17 @@ class CrmController extends Controller
 
             if ($profile) {
                 $profile->update($updates);
+                // If Admin updated the candidate's live/profile photo and the agreement is system-generated, refresh the stored PDF
+                if (($request->hasFile('live_photo') || $request->hasFile('profile_photo')) && ! $request->hasFile('agreement_pdf') && ! $profile->is_manual_agreement) {
+                    try {
+                        $freshProfile = $profile->fresh();
+                        if ($freshProfile && ($freshProfile->is_agreement_signed || ! empty($freshProfile->signature_data))) {
+                            \App\Http\Controllers\Candidate\AgreementController::ensureAgreementPdfExists($freshProfile, true);
+                        }
+                    } catch (\Throwable $pdfEx) {
+                        Log::warning('Agreement PDF refresh after photo update skipped: '.$pdfEx->getMessage());
+                    }
+                }
             } else {
                 // BUG FIX: Added safe defaults for all required/important columns so a fresh profile
                 // created via the edit route never has unexpected null values.
@@ -566,18 +577,29 @@ class CrmController extends Controller
     {
         $query = User::where('role', 'candidate');
 
-        if ($search = trim((string) $request->input('search', ''))) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
                     ->orWhereHas('profile', function ($pq) use ($search) {
-                        $pq->where('vpa_id', 'like', "%{$search}%");
+                        $pq->where('vpa_id', 'like', "%{$search}%")
+                            ->orWhere('agreement_id', 'like', "%{$search}%")
+                            ->orWhere('payment_id', 'like', "%{$search}%")
+                            ->orWhere('current_school', 'like', "%{$search}%")
+                            ->orWhere('address', 'like', "%{$search}%")
+                            ->orWhere('plan_type', 'like', "%{$search}%")
+                            ->orWhere('other_qualifications', 'like', "%{$search}%")
+                            ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('subject', fn ($sq) => $sq->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('highestQualification', fn ($qq) => $qq->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('preferredCity', fn ($cty) => $cty->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('preferredState', fn ($st) => $st->where('name', 'like', "%{$search}%"));
                     });
 
-                $cleanNumeric = ltrim($search, '#');
-                if (is_numeric($cleanNumeric)) {
-                    $q->orWhere('users.id', (int) $cleanNumeric);
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('users.id', $numId);
                 }
             });
         }

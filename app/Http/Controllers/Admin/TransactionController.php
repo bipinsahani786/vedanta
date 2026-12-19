@@ -13,13 +13,28 @@ class TransactionController extends Controller
     {
         $query = PaymentTransaction::with('candidate');
 
-        if ($search = $request->input('search')) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search'))) {
             $query->where(function ($sub) use ($search) {
-                $sub->whereHas('candidate', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('email', 'like', "%{$search}%")
-                      ->orWhere('phone', 'like', "%{$search}%");
-                })->orWhere('transaction_id', 'like', "%{$search}%");
+                $sub->where('transaction_id', 'like', "%{$search}%")
+                    ->orWhere('type', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%")
+                    ->orWhere('gateway_response', 'like', "%{$search}%")
+                    ->orWhereHas('candidate', function ($q) use ($search) {
+                        $q->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('profile', function ($pq) use ($search) {
+                                $pq->where('vpa_id', 'like', "%{$search}%")
+                                    ->orWhere('agreement_id', 'like', "%{$search}%");
+                            });
+                        \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                    });
+
+                if (is_numeric(ltrim($search, '#'))) {
+                    $numVal = (float) ltrim($search, '#');
+                    $sub->orWhere('amount', $numVal)
+                        ->orWhere('candidate_id', (int) $numVal)
+                        ->orWhere('id', (int) $numVal);
+                }
             });
         }
 

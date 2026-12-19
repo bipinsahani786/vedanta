@@ -45,7 +45,12 @@ class BulkWhatsAppController extends Controller
             $users->where(function ($q) use ($query) {
                 $q->where('name', 'like', "%{$query}%")
                     ->orWhere('email', 'like', "%{$query}%")
-                    ->orWhere('phone', 'like', "%{$query}%");
+                    ->orWhereHas('profile', fn ($pq) => $pq->where('vpa_id', 'like', "%{$query}%"))
+                    ->orWhereHas('employerProfile', fn ($ep) => $ep->where('school_name', 'like', "%{$query}%"));
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $query);
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($query)) {
+                    $q->orWhere('users.id', $numId);
+                }
             });
         }
 

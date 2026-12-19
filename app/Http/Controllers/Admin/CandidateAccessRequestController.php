@@ -57,17 +57,29 @@ class CandidateAccessRequestController extends Controller
                 $jobQuery->where('status', $jobStatus);
             }
 
-            if ($jobSearch = trim((string) $request->input('job_search', ''))) {
+            if ($jobSearch = \App\Support\AdminSearchHelper::term($request->input('job_search', ''))) {
                 $jobQuery->where(function ($jq) use ($jobSearch) {
-                    $jq->whereHas('candidate', function ($cq) use ($jobSearch) {
-                        $cq->where('name', 'like', "%{$jobSearch}%")
-                            ->orWhere('email', 'like', "%{$jobSearch}%")
-                            ->orWhere('phone', 'like', "%{$jobSearch}%")
-                            ->orWhereHas('profile', fn ($cp) => $cp->where('vpa_id', 'like', "%{$jobSearch}%"));
-                    })->orWhereHas('jobPost', function ($pq) use ($jobSearch) {
-                        $pq->where('title', 'like', "%{$jobSearch}%")
-                            ->orWhere('school_name', 'like', "%{$jobSearch}%");
-                    });
+                    $jq->where('status', 'like', "%{$jobSearch}%")
+                        ->orWhere('candidate_note', 'like', "%{$jobSearch}%")
+                        ->orWhereHas('candidate', function ($cq) use ($jobSearch) {
+                            $cq->where('name', 'like', "%{$jobSearch}%")
+                                ->orWhere('email', 'like', "%{$jobSearch}%")
+                                ->orWhereHas('profile', function ($cp) use ($jobSearch) {
+                                    $cp->where('vpa_id', 'like', "%{$jobSearch}%")
+                                        ->orWhere('agreement_id', 'like', "%{$jobSearch}%");
+                                });
+                            \App\Support\AdminSearchHelper::orWherePhoneLike($cq, 'phone', $jobSearch);
+                        })->orWhereHas('jobPost', function ($pq) use ($jobSearch) {
+                            $pq->where('title', 'like', "%{$jobSearch}%")
+                                ->orWhere('school_name', 'like', "%{$jobSearch}%")
+                                ->orWhereHas('city', fn ($c) => $c->where('name', 'like', "%{$jobSearch}%"))
+                                ->orWhereHas('state', fn ($s) => $s->where('name', 'like', "%{$jobSearch}%"))
+                                ->orWhereHas('subject', fn ($sub) => $sub->where('name', 'like', "%{$jobSearch}%"));
+                            $jobIds = \App\Support\AdminSearchHelper::extractJobIds($jobSearch);
+                            if (! empty($jobIds)) {
+                                $pq->orWhereIn('job_posts.id', $jobIds);
+                            }
+                        });
                 });
             }
 
@@ -111,20 +123,24 @@ class CandidateAccessRequestController extends Controller
             $query->where('status', $status);
         }
 
-        if ($search = trim((string) $request->input('search', ''))) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
-                $q->whereHas('school', function ($sq) use ($search) {
-                    $sq->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('employerProfile', fn ($ep) => $ep->where('school_name', 'like', "%{$search}%"));
-                })->orWhereHas('candidate', function ($cq) use ($search) {
-                    $cq->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhereHas('profile', function ($cp) use ($search) {
-                            $cp->where('vpa_id', 'like', "%{$search}%")
-                                ->orWhereHas('subject', fn ($sub) => $sub->where('name', 'like', "%{$search}%"));
-                        });
-                });
+                $q->where('status', 'like', "%{$search}%")
+                    ->orWhereHas('school', function ($sq) use ($search) {
+                        $sq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('employerProfile', fn ($ep) => $ep->where('school_name', 'like', "%{$search}%"));
+                        \App\Support\AdminSearchHelper::orWherePhoneLike($sq, 'phone', $search);
+                    })->orWhereHas('candidate', function ($cq) use ($search) {
+                        $cq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhereHas('profile', function ($cp) use ($search) {
+                                $cp->where('vpa_id', 'like', "%{$search}%")
+                                    ->orWhereHas('subject', fn ($sub) => $sub->where('name', 'like', "%{$search}%"))
+                                    ->orWhereHas('category', fn ($cat) => $cat->where('name', 'like', "%{$search}%"));
+                            });
+                        \App\Support\AdminSearchHelper::orWherePhoneLike($cq, 'phone', $search);
+                    });
             });
         }
 
