@@ -13,11 +13,16 @@ class ContactLeadController extends Controller
         $query = ContactLead::query();
 
         // Search
-        if ($search = $request->input('search')) {
-            $query->where(function($q) use ($search) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search'))) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('subject', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('message', 'like', "%{$search}%")
+                    ->orWhere('status', 'like', "%{$search}%");
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('id', $numId);
+                }
             });
         }
 

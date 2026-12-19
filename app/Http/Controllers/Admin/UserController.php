@@ -33,11 +33,23 @@ class UserController extends Controller
         $query = User::whereIn('role', ['candidate', 'employer']);
 
         if ($request->filled('search')) {
-            $search = trim((string) $request->search);
+            $search = \App\Support\AdminSearchHelper::term($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('role', 'like', "%{$search}%")
+                    ->orWhereHas('profile', function ($pq) use ($search) {
+                        $pq->where('vpa_id', 'like', "%{$search}%")
+                            ->orWhere('agreement_id', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('employerProfile', function ($ep) use ($search) {
+                        $ep->where('school_name', 'like', "%{$search}%")
+                            ->orWhere('contact_person', 'like', "%{$search}%");
+                    });
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('users.id', $numId);
+                }
             });
         }
 

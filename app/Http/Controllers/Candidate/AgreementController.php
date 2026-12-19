@@ -49,20 +49,42 @@ class AgreementController extends Controller
         $request->validate([
             'signature' => 'required|string',
             'terms_accepted' => 'required|accepted',
+            'live_photo' => 'nullable|string',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $sigData = $request->signature;
         $sigType = 'draw';
 
-        // Update profile
-        $profile->update([
+        $updates = [
             'is_agreement_signed' => true,
             'signature_type' => $sigType,
             'signature_data' => $sigData,
             'signature_date_time' => now(),
+            'agreement_signed_at' => now(),
             'signature_ip_address' => $request->ip(),
             'signature_device_info' => $request->header('User-Agent'),
-        ]);
+        ];
+
+        if ($request->filled('live_photo') && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/s', (string) $request->live_photo, $m)) {
+            $binary = base64_decode($m[2], true);
+            if ($binary !== false && strlen($binary) > 200 && strlen($binary) <= 5_000_000) {
+                $ext = $m[1] === 'jpeg' ? 'jpg' : $m[1];
+                $livePhotoPath = 'live_photos/live_photo_' . $user->id . '_' . time() . '.' . $ext;
+                Storage::disk('public')->put($livePhotoPath, $binary);
+                $updates['live_photo_path'] = $livePhotoPath;
+            }
+        }
+
+        if ($request->filled('latitude') && $request->filled('longitude')) {
+            $updates['latitude'] = round((float) $request->latitude, 7);
+            $updates['longitude'] = round((float) $request->longitude, 7);
+        }
+
+        // Update profile
+        $profile->update($updates);
+        $profile->refresh();
 
         $fileName = self::generateDomPdfAgreement($user, $profile);
         $profile->update(['agreement_pdf_path' => $fileName]);

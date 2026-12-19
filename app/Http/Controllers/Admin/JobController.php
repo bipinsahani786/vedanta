@@ -17,12 +17,29 @@ class JobController extends Controller
     {
         $query = JobPost::with(['category', 'subject', 'state', 'city', 'qualification']);
 
-        // Search
-        if ($search = $request->input('search')) {
-            $query->where(function($q) use ($search) {
+        // Search across all job attributes & relations
+        $hasSearch = false;
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search'))) {
+            $hasSearch = true;
+            $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('school_name', 'like', "%{$search}%")
-                  ->orWhere('contact_person', 'like', "%{$search}%");
+                    ->orWhere('school_name', 'like', "%{$search}%")
+                    ->orWhere('contact_person', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('salary_range', 'like', "%{$search}%")
+                    ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('subject', fn ($sq) => $sq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('qualification', fn ($qq) => $qq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('city', fn ($cty) => $cty->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('state', fn ($st) => $st->where('name', 'like', "%{$search}%"));
+
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+
+                $jobIds = \App\Support\AdminSearchHelper::extractJobIds($search);
+                if (! empty($jobIds)) {
+                    $q->orWhereIn('job_posts.id', $jobIds);
+                }
             });
         }
 
@@ -56,8 +73,8 @@ class JobController extends Controller
             if ($status !== 'all') {
                 $query->where('status', $status);
             }
-        } else {
-            // Default to live (approved) jobs when no status is provided
+        } elseif (! $hasSearch) {
+            // Default to live (approved) jobs when browsing without a search query
             $query->where('status', 'approved');
         }
 
@@ -627,11 +644,26 @@ class JobController extends Controller
 
         $query = User::where('role', 'candidate')->with(['profile.category', 'profile.subject', 'profile.preferredCity']);
 
-        if ($search = $request->input('search')) {
-            $query->where(function($q) use ($search) {
+        if ($search = \App\Support\AdminSearchHelper::term($request->input('search'))) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('profile', function ($pq) use ($search) {
+                        $pq->where('vpa_id', 'like', "%{$search}%")
+                            ->orWhere('agreement_id', 'like', "%{$search}%")
+                            ->orWhere('current_school', 'like', "%{$search}%")
+                            ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('subject', fn ($s) => $s->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('preferredCity', fn ($cty) => $cty->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('preferredState', fn ($st) => $st->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('highestQualification', fn ($ql) => $ql->where('name', 'like', "%{$search}%"));
+                    });
+
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+
+                if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
+                    $q->orWhere('users.id', $numId);
+                }
             });
         }
 
