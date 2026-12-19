@@ -262,7 +262,11 @@ class CandidateProfile extends Model
 
     public function getHasPaidPlanAttribute(): bool
     {
-        return (bool) ($this->initial_fee_paid || $this->is_fee_paid || ($this->paid_amount ?? 0) >= 500);
+        if ($this->initial_fee_paid || $this->is_fee_paid) {
+            return true;
+        }
+
+        return (float) ($this->paid_amount ?? 0) >= 500 && ! empty($this->plan_type);
     }
 
     public function getPlanDurationMonthsAttribute(): int
@@ -354,7 +358,7 @@ class CandidateProfile extends Model
             $this->is_manual_agreement
         );
 
-        $hasPayment = (bool) ($this->initial_fee_paid || $this->is_fee_paid || ($this->paid_amount ?? 0) >= 500);
+        $hasPayment = $this->has_paid_plan;
 
         return (bool) ($hasDetails && $hasAgreement && $hasPayment);
     }
@@ -392,7 +396,11 @@ class CandidateProfile extends Model
         return $query->where(function ($fq) {
             $fq->where('initial_fee_paid', true)
                 ->orWhere('is_fee_paid', true)
-                ->orWhere('paid_amount', '>=', 500);
+                ->orWhere(function ($pq) {
+                    $pq->where('paid_amount', '>=', 500)
+                        ->whereNotNull('plan_type')
+                        ->where('plan_type', '!=', '');
+                });
         });
     }
 
