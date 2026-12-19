@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\CandidateReminderMail;
 use App\Mail\DynamicTemplateMail;
 use App\Models\User;
+use App\Support\EmailDeliverability;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -13,6 +14,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 
 class SendCandidateBulkNotificationChunkJob implements ShouldQueue
 {
@@ -61,13 +63,23 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
         $skipped = 0;
         $failed = 0;
 
+        $hasOptOutColumn = Schema::hasColumn('users', 'email_unsubscribed_at');
+        $throttleMicroseconds = app()->environment('testing') ? 0 : 200000;
+
         foreach ($candidates as $user) {
-            if (empty($user->email)) {
+            if (empty($user->email) || ! filter_var(trim((string) $user->email), FILTER_VALIDATE_EMAIL)) {
+                $skipped++;
+                continue;
+            }
+
+            if ($hasOptOutColumn && ! empty($user->email_unsubscribed_at)) {
                 $skipped++;
                 continue;
             }
 
             try {
+                $unsubscribeUrl = EmailDeliverability::signedUnsubscribeUrl($user);
+
                 if (in_array($this->notificationType, ['custom_email', 'saved_template'], true)) {
                     $firstName = trim((string) explode(' ', trim((string) $user->name))[0]) ?: 'Candidate';
                     $replacements = [
@@ -103,7 +115,7 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
                         ? $rawBody
                         : '<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">' . nl2br(e($rawBody)) . '</div>';
 
-                    Mail::to($user->email)->sendNow(new DynamicTemplateMail($subject, $htmlBody));
+                    Mail::to($user->email)->sendNow(new DynamicTemplateMail($subject, $htmlBody, $unsubscribeUrl));
                     $sent++;
                 } else {
                     $profile = $user->profile;
@@ -115,8 +127,12 @@ class SendCandidateBulkNotificationChunkJob implements ShouldQueue
                     }
 
                     $actionUrl = $profile ? $profile->pending_action_url : route('candidate.wizard');
-                    Mail::to($user->email)->sendNow(new CandidateReminderMail($user, $reason, $actionUrl));
+                    Mail::to($user->email)->sendNow(new CandidateReminderMail($user, $reason, $actionUrl, $unsubscribeUrl));
                     $sent++;
+                }
+
+                if ($throttleMicroseconds > 0) {
+                    usleep($throttleMicroseconds);
                 }
             } catch (\Throwable $e) {
                 $failed++;
