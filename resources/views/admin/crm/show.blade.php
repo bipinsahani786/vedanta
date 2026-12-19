@@ -642,7 +642,9 @@
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-1">Plan Details</div>
-                    <div class="text-sm font-bold text-gray-800">{{ $candidate->profile->plan_type ? ucfirst($candidate->profile->plan_type) : 'Standard' }} Plan</div>
+                    <div class="text-sm font-bold {{ $candidate->profile->has_paid_plan ? 'text-gray-800' : 'text-amber-600' }}">
+                        {{ $candidate->profile->has_paid_plan ? ($candidate->profile->plan_type ? ucfirst($candidate->profile->plan_type) : 'Standard') . ' Plan' : 'No Active Plan' }}
+                    </div>
                 </div>
                 <div class="bg-gray-50/80 p-3 rounded-xl border border-gray-100">
                     <div class="text-[10px] text-gray-400 uppercase font-bold mb-0.5">Paid / Pending Dues</div>

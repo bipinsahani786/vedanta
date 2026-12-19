@@ -273,6 +273,7 @@ class PaymentFulfillmentService
                     'total_allowed_applications' => 2,
                     'used_applications' => 0, // Reset application count for new cycle
                     'initial_fee_paid' => true,
+                    'is_fee_paid' => false,
                     'paid_amount' => $profile->paid_amount + $amountPaid,
                     'pending_amount' => 500,
                     'payment_id' => $txnId,
