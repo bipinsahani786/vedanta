@@ -142,6 +142,41 @@
 
                 @auth
                     @if(auth()->user()->role === 'candidate')
+                    @php
+                        $modalProfile = auth()->user()->profile;
+                        $modalIsExpired = (bool) ($modalProfile && $modalProfile->has_paid_plan && $modalProfile->is_plan_expired);
+                        $modalIsQuotaFull = (bool) ($modalProfile && $modalProfile->is_quota_exhausted);
+                    @endphp
+                    @if($modalIsExpired)
+                    <!-- LOGGED IN CANDIDATE WITH EXPIRED OR QUOTA-EXHAUSTED PLAN -->
+                    <div id="modalExpiredPlanView">
+                        <div class="w-13 h-13 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-xl text-rose-600 mb-4 shadow-sm">
+                            <i class="fas fa-redo-alt text-2xl"></i>
+                        </div>
+
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-900 text-xs font-bold mb-2">
+                            <i class="fas fa-exclamation-circle text-rose-600"></i>
+                            {{ $modalIsQuotaFull ? 'Application Quota Exhausted (' . ($modalProfile->used_applications ?? 0) . '/' . ($modalProfile->total_allowed_applications ?? 0) . ' Used)' : 'Membership Plan Expired' }}
+                        </div>
+
+                        <h3 class="text-xl sm:text-2xl font-black text-slate-900 mb-2 tracking-tight">
+                            Renew Your Plan to Apply &amp; Request Access
+                        </h3>
+
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-5">
+                            @if($modalIsQuotaFull)
+                                You have used all {{ $modalProfile->used_applications ?? 0 }}/{{ $modalProfile->total_allowed_applications ?? 0 }} applications in your {{ ucfirst($modalProfile->plan_type ?? 'current') }} Plan. Renew your plan to unlock fresh applications and school access requests.
+                            @else
+                                Your membership plan validity period has ended. Renew now to continue applying and requesting school details.
+                            @endif
+                        </p>
+
+                        <a href="{{ route('candidate.payment.show', ['type' => 'renewal']) }}" class="w-full py-3.5 px-6 bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-extrabold rounded-xl shadow-lg transition-all text-sm flex items-center justify-center gap-2 text-center cursor-pointer">
+                            <span>Renew Plan Now</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+                    @else
                     <!-- LOGGED IN CANDIDATE WITH PENDING REGISTRATION STATE -->
                     <div id="modalPendingView">
                         <div class="w-13 h-13 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-xl text-amber-600 mb-4 shadow-sm">
@@ -186,6 +221,7 @@
                             Registration charges are applicable as per selected plan.
                         </p>
                     </div>
+                    @endif
                     @endif
                 @endauth
 

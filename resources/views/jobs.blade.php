@@ -295,6 +295,10 @@
             @forelse($jobs as $job)
             @php
                 $isJobUnlocked = $job->canUserViewProtectedDetails();
+                $authUser = auth()->user();
+                $isCandUser = $authUser && $authUser->isCandidate();
+                $isCandEligible = $isCandUser && $authUser->hasEligibleActiveRegistration();
+                $jobAccessStatus = $isCandEligible ? $authUser->jobAccessRequestStatusFor($job) : null;
             @endphp
             <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 hover:border-[#129aef]/60 hover:shadow-xl transition-all duration-300 group relative flex"
                  :class="viewMode === 'list' ? 'flex-col md:flex-row md:items-center md:justify-between gap-6' : 'flex-col justify-between'">
@@ -375,14 +379,35 @@
 
                     <!-- Protected Details Banner (in Grid mode) -->
                     @if(!$isJobUnlocked)
-                    <div class="trigger-school-lock-modal mb-4 p-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 text-[#129aef] text-xs font-bold flex items-center justify-between cursor-pointer transition-all"
-                         :class="viewMode === 'list' ? 'md:hidden' : ''">
-                        <span class="flex items-center gap-2">
-                            <i class="fas fa-lock text-xs"></i>
-                            <span>Login to view school name & exact location</span>
-                        </span>
-                        <i class="fas fa-chevron-right text-[10px]"></i>
-                    </div>
+                        @if($isCandEligible)
+                            <div class="mb-4" :class="viewMode === 'list' ? 'md:hidden' : ''">
+                                @if($jobAccessStatus === 'pending')
+                                    <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center justify-between gap-2">
+                                        <span class="flex items-center gap-2"><i class="fas fa-clock text-amber-600"></i><span>Access Requested · Pending Approval</span></span>
+                                    </div>
+                                @elseif($jobAccessStatus === 'declined')
+                                    <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-between gap-2">
+                                        <span class="flex items-center gap-2"><i class="fas fa-ban text-rose-500"></i><span>School Access Declined</span></span>
+                                    </div>
+                                @else
+                                    <button type="button"
+                                            onclick="requestJobSchoolAccess(this, '{{ route('jobs.request-access', $job->id) }}')"
+                                            class="w-full p-2.5 rounded-xl bg-amber-50/90 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold flex items-center justify-between cursor-pointer transition-all">
+                                        <span class="flex items-center gap-2"><i class="fas fa-unlock-alt text-amber-600 text-xs"></i><span>Request School Name &amp; Location Access</span></span>
+                                        <i class="fas fa-chevron-right text-[10px]"></i>
+                                    </button>
+                                @endif
+                            </div>
+                        @else
+                            <div class="trigger-school-lock-modal mb-4 p-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 text-[#129aef] text-xs font-bold flex items-center justify-between cursor-pointer transition-all"
+                                 :class="viewMode === 'list' ? 'md:hidden' : ''">
+                                <span class="flex items-center gap-2">
+                                    <i class="fas fa-lock text-xs"></i>
+                                    <span>{{ ($isCandUser && $authUser->profile?->has_paid_plan && $authUser->profile?->is_plan_expired) ? 'Renew plan to apply & request access' : 'Login / Register to request school access' }}</span>
+                                </span>
+                                <i class="fas fa-chevron-right text-[10px]"></i>
+                            </div>
+                        @endif
                     @endif
                 </div>
                 
@@ -400,12 +425,32 @@
                     </div>
 
                     @if(!$isJobUnlocked)
-                    <div class="hidden" :class="viewMode === 'list' ? 'md:block trigger-school-lock-modal mb-3 p-2 rounded-lg bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 text-[#129aef] text-[11px] font-bold cursor-pointer transition-all text-center' : ''">
-                        <span class="flex items-center justify-center gap-1.5">
-                            <i class="fas fa-lock text-[10px]"></i>
-                            <span>Login to unlock details</span>
-                        </span>
-                    </div>
+                        @if($isCandEligible)
+                            <div class="hidden" :class="viewMode === 'list' ? 'md:block mb-3' : ''">
+                                @if($jobAccessStatus === 'pending')
+                                    <div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold text-center">
+                                        <i class="fas fa-clock mr-1"></i> Access Pending Approval
+                                    </div>
+                                @elseif($jobAccessStatus === 'declined')
+                                    <div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold text-center">
+                                        <i class="fas fa-ban mr-1"></i> School Access Declined
+                                    </div>
+                                @else
+                                    <button type="button"
+                                            onclick="requestJobSchoolAccess(this, '{{ route('jobs.request-access', $job->id) }}')"
+                                            class="w-full p-2 rounded-lg bg-amber-50/90 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer transition-all text-center">
+                                        <i class="fas fa-unlock-alt mr-1"></i> Request School Access
+                                    </button>
+                                @endif
+                            </div>
+                        @else
+                            <div class="hidden" :class="viewMode === 'list' ? 'md:block trigger-school-lock-modal mb-3 p-2 rounded-lg bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 text-[#129aef] text-[11px] font-bold cursor-pointer transition-all text-center' : ''">
+                                <span class="flex items-center justify-center gap-1.5">
+                                    <i class="fas fa-lock text-[10px]"></i>
+                                    <span>{{ ($isCandUser && $authUser->profile?->has_paid_plan && $authUser->profile?->is_plan_expired) ? 'Renew plan to unlock' : 'Request access / Login' }}</span>
+                                </span>
+                            </div>
+                        @endif
                     @endif
 
                     <div class="flex items-center gap-2 w-full">
@@ -413,7 +458,7 @@
                             <span class="flex-1 py-2.5 px-4 bg-slate-100 text-slate-600 rounded-xl font-bold text-xs text-center border border-slate-200 cursor-not-allowed">
                                 {{ $vacancyMeta['label'] }} &bull; Applications Paused
                             </span>
-                        @elseif($isJobUnlocked)
+                        @elseif($isJobUnlocked || $isCandEligible || ($authUser && ($authUser->isAdmin() || $authUser->isEmployer())))
                             <a href="{{ route('jobs.show', $job->id) }}" class="flex-1 py-2.5 px-4 bg-[#129aef] hover:bg-[#0d85d4] text-white rounded-xl font-extrabold text-xs text-center transition-all shadow-sm">
                                 Apply with Vedanta
                             </a>
@@ -518,6 +563,39 @@
 
 
 <script>
+    async function requestJobSchoolAccess(btn, endpointUrl) {
+        if (!btn || btn.disabled) return;
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="flex items-center gap-2"><i class="fas fa-spinner fa-spin"></i><span>Sending Request...</span></span>';
+
+        try {
+            const res = await fetch(endpointUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({})
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                btn.outerHTML = '<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center justify-center gap-2"><i class="fas fa-clock text-amber-600"></i><span>Access Requested · Pending Admin Approval</span></div>';
+            } else if (data.redirect) {
+                window.location.href = data.redirect;
+            } else {
+                alert(data.message || 'Unable to submit access request.');
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        } catch (err) {
+            alert('Network error while requesting access. Please try again.');
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+
     function updateJobSort(sortVal) {
         const url = new URL(window.location.href);
         url.searchParams.set('sort', sortVal);

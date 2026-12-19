@@ -467,6 +467,72 @@
                             @endauth
                         </div>
                     </div>
+                @elseif($candidateEligible)
+                    <!-- ============================================== -->
+                    <!-- ACTIVE CANDIDATE: SCHOOL ACCESS REQUEST + APPLY -->
+                    <!-- ============================================== -->
+                    <div class="bg-white border-2 border-amber-300/70 rounded-3xl overflow-hidden shadow-lg">
+                        <div class="bg-slate-900 text-white px-5 py-2.5 flex items-center justify-between">
+                            <span class="text-xs font-black flex items-center gap-1.5 uppercase tracking-wider">
+                                <i class="fas fa-shield-alt text-amber-400"></i> School Identity Protected
+                            </span>
+                            <span class="text-[11px] font-semibold text-blue-200">{{ $job->state?->name ?? 'India' }}</span>
+                        </div>
+
+                        <div class="p-5 sm:p-6 space-y-4">
+                            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-2.5 text-lg">
+                                    <i class="fas fa-user-lock"></i>
+                                </div>
+                                <h3 class="text-base font-black text-slate-900 leading-tight">
+                                    Reputed Partner School
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    <i class="fas fa-map-marker-alt text-[#129aef] mr-1"></i>{{ $job->state?->name ?? 'India' }} (Exact city &amp; school name locked)
+                                </p>
+                            </div>
+
+                            @if($accessStatus === 'pending')
+                                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-start gap-2.5">
+                                    <i class="fas fa-clock text-amber-600 mt-0.5 shrink-0"></i>
+                                    <span>Your request to view this school's name &amp; exact location is <strong>pending Admin approval</strong>. We will notify you once approved.</span>
+                                </div>
+                            @elseif($accessStatus === 'declined')
+                                <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold flex items-start gap-2.5">
+                                    <i class="fas fa-ban text-rose-500 mt-0.5 shrink-0"></i>
+                                    <span>School detail access for this vacancy was declined by Admin. You can still submit your application through Vedanta below.</span>
+                                </div>
+                            @else
+                                <form action="{{ route('jobs.request-access', $job->id) }}" method="POST" class="space-y-2.5 bg-amber-50/50 border border-amber-200/70 rounded-2xl p-3.5">
+                                    @csrf
+                                    <label class="block text-[11px] font-bold text-slate-700">Want to view school name &amp; exact location?</label>
+                                    <input type="text" name="candidate_note" maxlength="500"
+                                           placeholder="Optional note for Admin (e.g. preferred district)..."
+                                           class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#129aef]">
+                                    <button type="submit" class="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white font-extrabold rounded-xl shadow-sm transition-all text-xs flex items-center justify-center gap-2 cursor-pointer">
+                                        <i class="fas fa-unlock-alt"></i>
+                                        <span>Request School Access</span>
+                                    </button>
+                                </form>
+                            @endif
+
+                            {{-- Eligible Paid Candidate can still apply directly via Vedanta --}}
+                            @if($job->acceptsApplications())
+                                <form action="{{ route('candidate.applications.apply', $job->id) }}" method="POST" class="pt-2 border-t border-slate-100">
+                                    @csrf
+                                    <button type="submit" class="w-full py-3.5 bg-[#129aef] hover:bg-[#0d85d4] text-white font-black rounded-xl shadow-lg shadow-[#129aef]/25 hover:shadow-[#129aef]/40 transition-all text-sm flex items-center justify-center gap-2 cursor-pointer">
+                                        <i class="fas fa-paper-plane"></i>
+                                        <span>Apply for this Position</span>
+                                    </button>
+                                </form>
+                            @else
+                                <div class="p-3.5 rounded-xl border {{ $vacancyMeta['light_badge_class'] }} text-xs font-bold flex items-start gap-2.5">
+                                    <span class="w-2.5 h-2.5 rounded-full {{ $vacancyMeta['dot_class'] }} shrink-0 mt-1"></span>
+                                    <span>{{ $vacancyMeta['notice'] }}</span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 @else
                     <!-- ============================================== -->
                     <!-- LOCKED STATE (Reference Image 3)             -->

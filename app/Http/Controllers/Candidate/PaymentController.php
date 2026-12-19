@@ -153,10 +153,11 @@ class PaymentController extends Controller
 
         // If candidate already paid ₹500 for Standard plan:
         if ($profile->plan_type === 'standard' && ($profile->initial_fee_paid || ($profile->paid_amount ?? 0) >= 500)) {
-            if ($isPlanExpired && !$isUpgrade && $request->plan !== 'premium') {
-                // Plan is expired/ended: ₹500 payment is a RENEWAL of Standard plan, NOT an upgrade!
+            if ($isPlanExpired && !$isUpgrade) {
+                // Plan is expired/exhausted: treat Standard/Premium payments as a fresh renewal cycle (resets quota & validity)
                 $isRenewal = true;
-                $request->merge(['plan' => 'renewal_basic']);
+                $targetPlan = ($request->plan === 'premium' || $request->plan === 'renewal_premium') ? 'renewal_premium' : 'renewal_basic';
+                $request->merge(['plan' => $targetPlan]);
             } elseif (!$profile->is_fee_paid || $profile->pending_amount > 0) {
                 // Plan is still active: second ₹500 payment upgrades to Premium (total ₹1000)
                 if ($request->plan === 'basic' || $request->plan === 'upgrade' || $request->plan === 'premium') {

@@ -62,6 +62,7 @@ Route::get('/jobs', [HomeController::class, 'jobs'])->name('jobs');
 Route::get('/api/jobs/search-suggestions', [HomeController::class, 'jobSuggestions'])->name('api.jobs.suggestions');
 Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
 Route::get('/api/jobs/{job}/check-access', [JobController::class, 'checkSchoolAccess'])->name('api.jobs.check-access');
+Route::post('/jobs/{job}/request-access', [JobController::class, 'requestSchoolAccess'])->middleware('auth')->name('jobs.request-access');
 Route::get('/category/{id}/jobs', [HomeController::class, 'categoryJobs'])->name('category.jobs');
 
 // Dynamic Subjects and Specializations
@@ -593,9 +594,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/crm/candidates/bulk-school-discovery', [CrmController::class, 'bulkUpdateSchoolDiscovery'])->name('crm.candidate.bulk-school-discovery');
     Route::post('/crm/candidates/add-to-sharing-file', [CrmController::class, 'addToSharingFile'])->name('crm.candidate.add-to-sharing-file');
 
-    // School Candidate Profile Access Requests & Audit Log
+    // School Candidate Profile Access Requests & Audit Log (+ Candidate -> Job School Access Requests)
     Route::get('/access-requests', [CandidateAccessRequestController::class, 'index'])->name('access-requests.index');
     Route::post('/access-requests/bulk-action', [CandidateAccessRequestController::class, 'bulkAction'])->name('access-requests.bulk-action');
+    Route::post('/access-requests/job-access/bulk-action', [CandidateAccessRequestController::class, 'bulkJobAccessAction'])->name('access-requests.job-access.bulk-action');
+    Route::post('/access-requests/job-access/{id}/review', [CandidateAccessRequestController::class, 'reviewJobAccess'])->name('access-requests.job-access.review');
     Route::get('/access-requests/{id}', [CandidateAccessRequestController::class, 'show'])->name('access-requests.show');
     Route::post('/access-requests/{id}/review', [CandidateAccessRequestController::class, 'review'])->name('access-requests.review');
 

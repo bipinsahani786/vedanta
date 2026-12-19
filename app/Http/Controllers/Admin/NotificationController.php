@@ -55,7 +55,7 @@ class NotificationController extends Controller
      */
     public static function resolveTargetUrl(?object $data, ?string $type = null): ?string
     {
-        if ($type && str_contains($type, 'SchoolProfileAccessRequested') && $data && ! empty($data->action_url)) {
+        if ($type && (str_contains($type, 'SchoolProfileAccessRequested') || str_contains($type, 'CandidateJobSchoolAccessRequested')) && $data && ! empty($data->action_url)) {
             return $data->action_url;
         }
 

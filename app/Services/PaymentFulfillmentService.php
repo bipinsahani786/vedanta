@@ -105,7 +105,8 @@ class PaymentFulfillmentService
                 'amount' => $amountPaid,
                 'transaction_id' => $transactionId,
                 'type' => $type,
-                'status' => $newStatus,
+                // Keep initial status non-'success' until the DB::transaction row lock writes 'success' atomically
+                'status' => $isSuccess ? 'pending' : $newStatus,
                 'gateway_response' => ! empty($gatewayResponse) ? $gatewayResponse : ['plan_type' => $pendingPlanType],
             ]);
         } elseif (! $alreadyFulfilled) {
@@ -317,10 +318,12 @@ class PaymentFulfillmentService
                         'total_allowed_applications' => 2,
                         'used_applications' => 0,
                         'initial_fee_paid' => true,
+                        'is_fee_paid' => false,
                         'paid_amount' => $newTotalPaid,
                         'pending_amount' => 500,
                         'payment_id' => $txnId,
                         'plan_started_at' => now(),
+                        'registration_completed_at' => $profile->hasCompletedProfileDetails() ? ($profile->registration_completed_at ?? now()) : $profile->registration_completed_at,
                     ]);
                 } else {
                     // Strictly keep single ₹500 Standard checkout as Standard unless full ₹1,000 paid or explicit second ₹500 upgrade payment
@@ -332,13 +335,14 @@ class PaymentFulfillmentService
                         $profile->update([
                             'plan_type' => 'premium',
                             'total_allowed_applications' => 3,
+                            'used_applications' => $isPlanExpired ? 0 : ($profile->used_applications ?? 0),
                             'initial_fee_paid' => true,
                             'is_fee_paid' => true,
                             'paid_amount' => max(1000, $newTotalPaid),
                             'pending_amount' => 0,
                             'payment_id' => $txnId,
                             'registration_completed_at' => $profile->hasCompletedProfileDetails() ? ($profile->registration_completed_at ?? now()) : $profile->registration_completed_at,
-                            'plan_started_at' => $profile->plan_started_at ?? now(),
+                            'plan_started_at' => $isPlanExpired ? now() : ($profile->plan_started_at ?? now()),
                         ]);
 
                         // Settle any auto-created pending balance invoice
@@ -350,13 +354,14 @@ class PaymentFulfillmentService
                         $profile->update([
                             'plan_type' => 'standard',
                             'total_allowed_applications' => 2,
+                            'used_applications' => $isPlanExpired ? 0 : ($profile->used_applications ?? 0),
                             'initial_fee_paid' => true,
                             'is_fee_paid' => false,
                             'paid_amount' => $newTotalPaid,
                             'pending_amount' => max(0, 1000 - $newTotalPaid),
                             'payment_id' => $txnId,
                             'registration_completed_at' => $profile->hasCompletedProfileDetails() ? ($profile->registration_completed_at ?? now()) : $profile->registration_completed_at,
-                            'plan_started_at' => $profile->plan_started_at ?? now(),
+                            'plan_started_at' => $isPlanExpired ? now() : ($profile->plan_started_at ?? now()),
                         ]);
                     }
                 }

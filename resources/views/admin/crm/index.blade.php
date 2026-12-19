@@ -355,7 +355,7 @@
                             <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Category</span><span class="font-semibold text-text-main">{{ $cp?->category?->name ?? 'N/A' }}</span></div>
                             <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Subject</span><span class="font-semibold text-text-main">{{ $cp?->subject?->name ?? 'N/A' }}</span></div>
                             <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Qualification</span><span class="font-medium text-text-main">{{ $cp?->highestQualification?->name ?? 'N/A' }}</span></div>
-                            <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Exp / Plan</span><span class="font-medium text-text-main">{{ $cp?->experience_years ?? 0 }} yrs · {{ $cp?->plan_type ? ucfirst($cp->plan_type) : 'Unpaid' }}</span></div>
+                            <div><span class="text-[10px] text-text-dark/40 block uppercase font-bold">Exp / Plan</span><span class="font-medium text-text-main">{{ $cp?->experience_years ?? 0 }} yrs · {{ ($cp && $cp->has_paid_plan && $cp->plan_type) ? ucfirst($cp->plan_type) : 'Unpaid' }}</span></div>
                         </div>
                         @if($cardDues['plan_due'] > 0 || $cardDues['service_charge_due'] > 0)
                             <div class="mt-2.5 flex flex-wrap gap-1.5">

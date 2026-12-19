@@ -453,12 +453,11 @@ class CrmController extends Controller
                 }
             }
 
-            if ($request->has('plan_type')) {
+            // Only update plan_type from the Edit form when a real payment is being collected (below)
+            // or the candidate already has a paid plan and admin explicitly picks a plan.
+            if ($profile && $profile->has_paid_plan && $request->filled('plan_type') && ! $isPayingNow) {
                 $updates['plan_type'] = $request->plan_type;
                 $updates['total_allowed_applications'] = $request->plan_type === 'standard' ? 2 : 3;
-                // BUG FIX: is_fee_paid is intentionally NOT set here.
-                // It is only set via the manual payment block below when actual money (amount > 0) is collected.
-                // Previously selecting Premium in the dropdown alone would mark fee as paid with no payment.
             }
 
             if ($request->hasFile('resume')) {
@@ -1935,6 +1934,8 @@ class CrmController extends Controller
         if ($validated['action_mode'] === 'revoke_plan') {
             $updates['initial_fee_paid'] = false;
             $updates['is_fee_paid'] = false;
+            $updates['plan_type'] = null;
+            $updates['registration_completed_at'] = null;
             $updates['total_allowed_applications'] = $request->filled('total_allowed_applications')
                 ? (int) $validated['total_allowed_applications']
                 : 0;
