@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Mail\SchoolCandidateAccessSharedMail;
 use App\Models\CandidateAccessLog;
 use App\Models\CandidateAccessRequest;
+use App\Models\CandidateJobAccessRequest;
 use App\Notifications\SchoolProfileAccessReviewed;
 use App\Services\SchoolCandidateAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 class CandidateAccessRequestController extends Controller
@@ -25,12 +28,66 @@ class CandidateAccessRequestController extends Controller
     {
         $ready = $this->accessService->isFeatureReady();
 
+        $jobAccessReady = Schema::hasTable('candidate_job_access_requests');
+        $jobAccessStats = [
+            'total' => 0,
+            'pending' => 0,
+            'approved' => 0,
+            'declined' => 0,
+        ];
+        $jobAccessRequests = new LengthAwarePaginator([], 0, 15);
+
+        if ($jobAccessReady) {
+            $jobAccessStats = [
+                'total' => CandidateJobAccessRequest::count(),
+                'pending' => CandidateJobAccessRequest::where('status', CandidateJobAccessRequest::STATUS_PENDING)->count(),
+                'approved' => CandidateJobAccessRequest::where('status', CandidateJobAccessRequest::STATUS_APPROVED)->count(),
+                'declined' => CandidateJobAccessRequest::where('status', CandidateJobAccessRequest::STATUS_DECLINED)->count(),
+            ];
+
+            $jobQuery = CandidateJobAccessRequest::with([
+                'candidate.profile.category',
+                'candidate.profile.subject',
+                'jobPost.city',
+                'jobPost.state',
+                'reviewer',
+            ]);
+
+            if ($jobStatus = trim((string) $request->input('job_status', ''))) {
+                $jobQuery->where('status', $jobStatus);
+            }
+
+            if ($jobSearch = trim((string) $request->input('job_search', ''))) {
+                $jobQuery->where(function ($jq) use ($jobSearch) {
+                    $jq->whereHas('candidate', function ($cq) use ($jobSearch) {
+                        $cq->where('name', 'like', "%{$jobSearch}%")
+                            ->orWhere('email', 'like', "%{$jobSearch}%")
+                            ->orWhere('phone', 'like', "%{$jobSearch}%")
+                            ->orWhereHas('profile', fn ($cp) => $cp->where('vpa_id', 'like', "%{$jobSearch}%"));
+                    })->orWhereHas('jobPost', function ($pq) use ($jobSearch) {
+                        $pq->where('title', 'like', "%{$jobSearch}%")
+                            ->orWhere('school_name', 'like', "%{$jobSearch}%");
+                    });
+                });
+            }
+
+            $jobAccessRequests = $jobQuery
+                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+                ->latest('updated_at')
+                ->paginate(15, ['*'], 'job_page')
+                ->withQueryString();
+        }
+
         if (! $ready) {
             return view('admin.access-requests.index', [
                 'featureReady' => false,
+                'jobAccessReady' => $jobAccessReady,
+                'activeTab' => $request->input('tab', $jobAccessStats['pending'] > 0 ? 'candidate' : 'school'),
                 'requests' => new LengthAwarePaginator([], 0, 15),
                 'recentLogs' => collect(),
                 'stats' => ['total' => 0, 'pending' => 0, 'approved' => 0, 'partially_approved' => 0, 'declined' => 0],
+                'jobAccessRequests' => $jobAccessRequests,
+                'jobAccessStats' => $jobAccessStats,
             ]);
         }
 
@@ -87,11 +144,20 @@ class CandidateAccessRequestController extends Controller
             ->take(25)
             ->get();
 
+        $activeTab = $request->input('tab');
+        if (! in_array($activeTab, ['school', 'candidate'], true)) {
+            $activeTab = ($jobAccessStats['pending'] > 0 && $stats['pending'] === 0) ? 'candidate' : 'school';
+        }
+
         return view('admin.access-requests.index', [
             'featureReady' => true,
+            'jobAccessReady' => $jobAccessReady,
+            'activeTab' => $activeTab,
             'requests' => $requests,
             'recentLogs' => $recentLogs,
             'stats' => $stats,
+            'jobAccessRequests' => $jobAccessRequests,
+            'jobAccessStats' => $jobAccessStats,
         ]);
     }
 
@@ -332,5 +398,112 @@ class CandidateAccessRequestController extends Controller
 
         $verb = $action === 'approve' ? 'approved' : 'declined';
         return back()->with('success', "{$processed} access request(s) {$verb} successfully.");
+    }
+
+    public function reviewJobAccess(Request $request, $id)
+    {
+        abort_unless(Schema::hasTable('candidate_job_access_requests'), 503);
+
+        $validated = $request->validate([
+            'decision' => 'required|in:approve,decline',
+            'admin_notes' => 'nullable|string|max:500',
+        ]);
+
+        $jobAccess = CandidateJobAccessRequest::with(['candidate', 'jobPost'])->findOrFail($id);
+        $newStatus = $validated['decision'] === 'approve'
+            ? CandidateJobAccessRequest::STATUS_APPROVED
+            : CandidateJobAccessRequest::STATUS_DECLINED;
+
+        $jobAccess->update([
+            'status' => $newStatus,
+            'admin_notes' => isset($validated['admin_notes']) ? trim((string) $validated['admin_notes']) : $jobAccess->admin_notes,
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+        ]);
+
+        $this->notifyCandidateOnJobAccessReview($jobAccess->fresh(['candidate', 'jobPost']));
+
+        $label = $newStatus === CandidateJobAccessRequest::STATUS_APPROVED ? 'approved' : 'declined';
+
+        return redirect()
+            ->route('admin.access-requests.index', ['tab' => 'candidate'])
+            ->with('success', "Job school access request {$label} for {$jobAccess->candidate?->name}.");
+    }
+
+    public function bulkJobAccessAction(Request $request)
+    {
+        abort_unless(Schema::hasTable('candidate_job_access_requests'), 503);
+
+        $validated = $request->validate([
+            'action' => 'required|in:approve,decline',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $items = CandidateJobAccessRequest::with(['candidate', 'jobPost'])->whereIn('id', $ids)->get();
+
+        if ($items->isEmpty()) {
+            return redirect()
+                ->route('admin.access-requests.index', ['tab' => 'candidate'])
+                ->with('warning', 'No matching job school access requests found.');
+        }
+
+        $newStatus = $validated['action'] === 'approve'
+            ? CandidateJobAccessRequest::STATUS_APPROVED
+            : CandidateJobAccessRequest::STATUS_DECLINED;
+
+        $count = 0;
+        foreach ($items as $item) {
+            $item->update([
+                'status' => $newStatus,
+                'admin_notes' => $newStatus === CandidateJobAccessRequest::STATUS_DECLINED
+                    ? 'Bulk declined by Admin.'
+                    : ($item->admin_notes ?: 'Bulk approved by Admin.'),
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+            $this->notifyCandidateOnJobAccessReview($item->fresh(['candidate', 'jobPost']));
+            $count++;
+        }
+
+        $verb = $validated['action'] === 'approve' ? 'approved' : 'declined';
+
+        return redirect()
+            ->route('admin.access-requests.index', ['tab' => 'candidate'])
+            ->with('success', "{$count} candidate job school access request(s) {$verb}.");
+    }
+
+    private function notifyCandidateOnJobAccessReview(CandidateJobAccessRequest $jobAccess): void
+    {
+        if (! $jobAccess->candidate) {
+            return;
+        }
+
+        $job = $jobAccess->jobPost;
+        $jobTitle = $job?->title ?? 'Job Post';
+        $jobCode = $job?->job_code ?? ('#' . $jobAccess->job_post_id);
+        $isApproved = $jobAccess->status === CandidateJobAccessRequest::STATUS_APPROVED;
+
+        try {
+            DB::table('notifications')->insert([
+                'id' => Str::uuid()->toString(),
+                'type' => 'App\Notifications\CandidateJobSchoolAccessReviewed',
+                'notifiable_type' => 'App\Models\User',
+                'notifiable_id' => $jobAccess->candidate_user_id,
+                'data' => json_encode([
+                    'title' => $isApproved ? 'School Details Unlocked' : 'School Access Request Declined',
+                    'message' => $isApproved
+                        ? "Admin approved your request to view school details for {$jobTitle} ({$jobCode})."
+                        : "Your request to view school details for {$jobTitle} ({$jobCode}) was declined.",
+                    'action_url' => $job ? route('jobs.show', $job->id, false) : route('jobs', [], false),
+                    'job_id' => $jobAccess->job_post_id,
+                ]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Failed notifying candidate on job access review', ['id' => $jobAccess->id, 'error' => $e->getMessage()]);
+        }
     }
 }

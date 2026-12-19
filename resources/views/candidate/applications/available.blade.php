@@ -41,7 +41,7 @@
             <div class="flex justify-between items-start mb-4">
                 <div class="flex items-center gap-3">
                     <div class="w-11 h-11 bg-accent-blue/10 rounded-xl flex items-center justify-center text-accent-blue text-sm font-bold shrink-0 group-hover:scale-110 transition-transform">
-                        {{ strtoupper(substr($job->school_name, 0, 2)) }}
+                        {{ strtoupper(substr($job->getMaskedSchoolName(), 0, 2)) }}
                     </div>
                     <div>
                         <h3 class="font-bold text-text-main hover:text-accent-blue transition-colors leading-tight text-sm">

@@ -113,6 +113,10 @@ class TransactionController extends Controller
                 'is_fee_paid' => false,
                 'paid_amount' => 0,
                 'payment_id' => null,
+                'plan_type' => null,
+                'total_allowed_applications' => 0,
+                'plan_started_at' => null,
+                'registration_completed_at' => null,
             ]);
             return;
         }
@@ -125,6 +129,8 @@ class TransactionController extends Controller
             'total_allowed_applications' => $isFullPremium ? 3 : 2,
             'paid_amount' => $remainingSum,
             'payment_id' => $latestTxn?->transaction_id,
+            'plan_started_at' => $profile->plan_started_at ?? $latestTxn?->created_at ?? now(),
+            'registration_completed_at' => $profile->hasCompletedProfileDetails() ? ($profile->registration_completed_at ?? now()) : null,
         ]);
     }
 }

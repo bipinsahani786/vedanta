@@ -79,14 +79,14 @@ class RepairMissedPayments extends Command
             $needsFix = false;
             $reason = '';
 
-            // Registration payment (TXN_) — check if profile was properly completed
-            if (str_starts_with($txnId, 'TXN_')) {
+            // Manual payment (MANUAL_*) or Registration payment (TXN_) — check if profile was properly completed
+            if ((str_starts_with($txnId, 'TXN_') || str_starts_with($txnId, 'MANUAL_')) && $txn->type === 'registration_fee') {
                 if (!$profile->initial_fee_paid) {
                     $needsFix = true;
                     $reason = "initial_fee_paid=false (should be true)";
-                } elseif (!$profile->registration_completed_at) {
+                } elseif ((float) $txn->amount >= 999 && !$profile->is_fee_paid) {
                     $needsFix = true;
-                    $reason = "registration_completed_at=null";
+                    $reason = "is_fee_paid=false for ₹{$txn->amount} transaction";
                 } elseif (!$profile->plan_type) {
                     $needsFix = true;
                     $reason = "plan_type=null";

@@ -2,10 +2,11 @@
 
 @section('candidate_content')
 @php
-    $canUpgrade = ($profile->plan_type === 'standard' && ($profile->initial_fee_paid || ($profile->paid_amount ?? 0) >= 500) && !$profile->is_fee_paid);
+    $isQuotaOrDateExpired = (bool) $profile->is_plan_expired;
+    $canUpgrade = ($profile->plan_type === 'standard' && ($profile->initial_fee_paid || ($profile->paid_amount ?? 0) >= 500) && !$profile->is_fee_paid && !$isQuotaOrDateExpired);
     $isUserPremium = ($profile->plan_type === 'premium' && $profile->is_fee_paid);
-    $basicCode = ($isRenewal || $isUserPremium) ? 'renewal_basic' : 'basic';
-    $premiumCode = $canUpgrade ? 'upgrade' : (($isRenewal || $isUserPremium) ? 'renewal_premium' : 'premium');
+    $basicCode = ($isRenewal || $isUserPremium || $isQuotaOrDateExpired) ? 'renewal_basic' : 'basic';
+    $premiumCode = $canUpgrade ? 'upgrade' : (($isRenewal || $isUserPremium || $isQuotaOrDateExpired) ? 'renewal_premium' : 'premium');
     $basicCost = 500;
     $premiumCost = $canUpgrade ? 500 : 1000;
     $upgradeDifference = $premiumCost;
@@ -104,7 +105,9 @@
                     @endif
                 </div>
                 <div class="text-[10px] text-slate-400 mt-1">
-                    @if($hasPaidPlan && $planValidityDate)
+                    @if($profile->is_quota_exhausted && ! $profile->is_plan_date_expired)
+                        All {{ $profile->used_applications }}/{{ $profile->total_allowed_applications }} applications used · Renew required
+                    @elseif($hasPaidPlan && $planValidityDate)
                         {{ $isPlanExpired ? 'Expired on ' . $planValidityDate->format('d M Y') : 'Valid till ' . $planValidityDate->format('d M Y') }}
                     @else
                         Payment pending to activate

@@ -35,7 +35,9 @@ class AuthController extends Controller
             $mustChangePassword = $user->isCandidate() && $user->requiresPasswordChange();
 
             if ($request->wantsJson() || $request->ajax()) {
-                $isRegistered = $user->canViewJobProtectedDetails();
+                $isRegistered = $user->isCandidate()
+                    ? $user->hasEligibleActiveRegistration()
+                    : $user->canViewJobProtectedDetails();
                 return response()->json([
                     'success' => true,
                     'is_registered' => $isRegistered,

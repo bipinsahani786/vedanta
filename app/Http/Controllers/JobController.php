@@ -29,7 +29,9 @@ class JobController extends Controller
 
         $user = auth()->user();
         $isUnlocked = $job->canUserViewProtectedDetails($user);
-        $candidateStatus = !$user ? 'guest' : (!$isUnlocked ? 'registration_pending' : 'unlocked');
+        $candidateEligible = (bool) ($user && $user->isCandidate() && $user->hasEligibleActiveRegistration());
+        $accessStatus = ($user && $user->isCandidate()) ? $user->jobAccessRequestStatusFor($job) : null;
+        $candidateStatus = ! $user ? 'guest' : ($isUnlocked ? 'unlocked' : ($candidateEligible ? 'access_request_required' : 'registration_pending'));
 
         // Fetch similar jobs (same category or latest approved jobs)
         $similarJobs = JobPost::with(['category', 'subject', 'state', 'city'])
@@ -51,21 +53,28 @@ class JobController extends Controller
                 ->get();
         }
         
-        return view('jobs.show', compact('job', 'isUnlocked', 'candidateStatus', 'similarJobs'));
+        return view('jobs.show', compact('job', 'isUnlocked', 'candidateStatus', 'candidateEligible', 'accessStatus', 'similarJobs'));
     }
 
     public function checkSchoolAccess(JobPost $job)
     {
         $user = auth()->user();
         $isUnlocked = $job->canUserViewProtectedDetails($user);
-        $candidateStatus = !$user ? 'guest' : (!$isUnlocked ? 'registration_pending' : 'unlocked');
+        $candidateEligible = (bool) ($user && $user->isCandidate() && $user->hasEligibleActiveRegistration());
+        $accessStatus = ($user && $user->isCandidate()) ? $user->jobAccessRequestStatusFor($job) : null;
+        $isExpired = (bool) ($user && $user->profile && $user->profile->has_paid_plan && $user->profile->is_plan_expired);
+        $candidateStatus = ! $user ? 'guest' : ($isUnlocked ? 'unlocked' : ($candidateEligible ? 'access_request_required' : ($isExpired ? 'plan_expired' : 'registration_pending')));
 
         return response()->json([
             'authenticated' => (bool) $user,
             'is_unlocked' => $isUnlocked,
             'can_view' => $isUnlocked,
+            'eligible' => $candidateEligible,
+            'is_expired' => $isExpired,
+            'access_status' => $accessStatus,
             'status' => $candidateStatus,
             'wizard_url' => route('candidate.wizard'),
+            'renew_url' => route('candidate.payment.show', ['type' => 'renewal']),
             'school' => $isUnlocked ? [
                 'name' => $job->school_name,
                 'city' => $job->city?->name,
@@ -73,6 +82,110 @@ class JobController extends Controller
                 'image' => $job->getMaskedSchoolImage($user),
             ] : null
         ]);
+    }
+
+    public function requestSchoolAccess(Request $request, JobPost $job)
+    {
+        if ($job->status !== 'approved') {
+            abort(404);
+        }
+
+        $user = auth()->user();
+        if (! $user || ! $user->isCandidate()) {
+            $msg = 'Only registered candidates can request school details access.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 403)
+                : back()->with('error', $msg);
+        }
+
+        $profile = $user->profile;
+        if (! $user->hasEligibleActiveRegistration()) {
+            if ($profile && $profile->has_paid_plan && $profile->is_plan_expired) {
+                $msg = $profile->is_quota_exhausted
+                    ? 'You have exhausted your plan application quota. Please renew your plan before requesting access.'
+                    : 'Your plan has expired. Please renew your plan before requesting school details.';
+                $redirectUrl = route('candidate.payment.show', ['type' => 'renewal']);
+            } else {
+                $msg = 'Please complete your profile, agreement, and registration payment to request school details.';
+                $redirectUrl = route('candidate.wizard');
+            }
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg, 'redirect' => $redirectUrl], 403)
+                : redirect($redirectUrl)->with('warning', $msg);
+        }
+
+        $validated = $request->validate([
+            'candidate_note' => 'nullable|string|max:500',
+        ]);
+
+        if (! \Illuminate\Support\Facades\Schema::hasTable('candidate_job_access_requests')) {
+            $msg = 'Access request table is not migrated yet. Please contact administrator.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 503)
+                : back()->with('error', $msg);
+        }
+
+        $existing = \App\Models\CandidateJobAccessRequest::where('candidate_user_id', $user->id)
+            ->where('job_post_id', $job->id)
+            ->first();
+
+        if ($existing) {
+            if ($existing->status === \App\Models\CandidateJobAccessRequest::STATUS_APPROVED) {
+                $msg = 'School details for this job are already approved for your account.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => true, 'status' => 'approved', 'message' => $msg])
+                    : back()->with('success', $msg);
+            }
+
+            if ($existing->status === \App\Models\CandidateJobAccessRequest::STATUS_DECLINED) {
+                $msg = 'Your earlier access request for this job was declined by Admin.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'status' => 'declined', 'message' => $msg], 422)
+                    : back()->with('error', $msg);
+            }
+
+            $msg = 'You have already requested school access for this job. Please wait for Admin approval.';
+            return $request->expectsJson()
+                ? response()->json(['success' => true, 'status' => 'pending', 'message' => $msg])
+                : back()->with('success', $msg);
+        }
+
+        \App\Models\CandidateJobAccessRequest::create([
+            'candidate_user_id' => $user->id,
+            'job_post_id' => $job->id,
+            'status' => \App\Models\CandidateJobAccessRequest::STATUS_PENDING,
+            'candidate_note' => isset($validated['candidate_note']) ? trim((string) $validated['candidate_note']) : null,
+        ]);
+
+        $user->clearJobAccessCache();
+
+        try {
+            $admins = \App\Models\User::where('role', 'admin')->get();
+            foreach ($admins as $adminUser) {
+                \Illuminate\Support\Facades\DB::table('notifications')->insert([
+                    'id' => \Illuminate\Support\Str::uuid()->toString(),
+                    'type' => 'App\Notifications\CandidateJobSchoolAccessRequested',
+                    'notifiable_type' => 'App\Models\User',
+                    'notifiable_id' => $adminUser->id,
+                    'data' => json_encode([
+                        'title' => 'Candidate Requested Job School Access',
+                        'message' => "{$user->name} (" . ($profile?->vpa_id ?: "#{$user->id}") . ") requested school details for {$job->title} ({$job->job_code}).",
+                        'action_url' => route('admin.access-requests.index', ['tab' => 'candidate'], false),
+                        'job_id' => $job->id,
+                    ]),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed notifying admin on candidate job access request: ' . $e->getMessage());
+        }
+
+        $msg = 'School details request sent! Admin will review and unlock it for you shortly.';
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'status' => 'pending', 'message' => $msg])
+            : back()->with('success', $msg);
     }
 
     public function storeJobQuery(Request $request)

@@ -302,6 +302,49 @@ class User extends Authenticatable implements MustVerifyEmail
         $this->save();
     }
 
+    protected ?array $jobAccessStatusCache = null;
+
+    /**
+     * Check if a candidate currently holds a completed registration and active paid plan.
+     */
+    public function hasEligibleActiveRegistration(): bool
+    {
+        if (! $this->isCandidate() || ! $this->profile) {
+            return false;
+        }
+
+        return $this->profile->isRegistrationCompleted() && $this->profile->is_plan_active;
+    }
+
+    /**
+     * Clear the per-request job access status cache (e.g. after submitting a new request).
+     */
+    public function clearJobAccessCache(): void
+    {
+        $this->jobAccessStatusCache = null;
+    }
+
+    /**
+     * Return cached CandidateJobAccessRequest status ('pending', 'approved', 'declined') or null.
+     */
+    public function jobAccessRequestStatusFor(JobPost $job): ?string
+    {
+        if (! $this->isCandidate()) {
+            return null;
+        }
+
+        if ($this->jobAccessStatusCache === null) {
+            $this->jobAccessStatusCache = [];
+            if (\Illuminate\Support\Facades\Schema::hasTable('candidate_job_access_requests')) {
+                $this->jobAccessStatusCache = CandidateJobAccessRequest::where('candidate_user_id', $this->id)
+                    ->pluck('status', 'job_post_id')
+                    ->all();
+            }
+        }
+
+        return $this->jobAccessStatusCache[$job->id] ?? null;
+    }
+
     public function canViewJobProtectedDetails(?JobPost $job = null): bool
     {
         // Admins can always see details
@@ -314,9 +357,13 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        // Candidates must have completed full registration (profile, agreement, payment)
+        // Candidates see school name & exact location only with an active paid registration AND explicit Admin approval for this job
         if ($this->isCandidate()) {
-            return (bool) ($this->profile && $this->profile->isRegistrationCompleted());
+            if (! $job || ! $this->hasEligibleActiveRegistration()) {
+                return false;
+            }
+
+            return $this->jobAccessRequestStatusFor($job) === CandidateJobAccessRequest::STATUS_APPROVED;
         }
 
         return false;

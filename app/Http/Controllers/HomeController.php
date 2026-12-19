@@ -106,19 +106,20 @@ class HomeController extends Controller
 
         if ($request->filled('q') || $request->filled('search')) {
             $searchTerm = trim($request->input('q') ?? $request->input('search'));
-            $query->where(function($q) use ($searchTerm) {
+            $isAdminSearch = auth()->check() && auth()->user()->isAdmin();
+            $query->where(function($q) use ($searchTerm, $isAdminSearch) {
                 $q->where('title', 'like', "%{$searchTerm}%")
                   ->orWhere('description', 'like', "%{$searchTerm}%")
-                  ->orWhere('school_name', 'like', "%{$searchTerm}%")
+                  ->when($isAdminSearch, fn($sq) => $sq->orWhere('school_name', 'like', "%{$searchTerm}%"))
                   ->orWhereHas('subject', function($sq) use ($searchTerm) {
                       $sq->where('name', 'like', "%{$searchTerm}%");
                   })
                   ->orWhereHas('category', function($cq) use ($searchTerm) {
                       $cq->where('name', 'like', "%{$searchTerm}%");
                   })
-                  ->orWhereHas('city', function($cty) use ($searchTerm) {
+                  ->when($isAdminSearch, fn($cq) => $cq->orWhereHas('city', function($cty) use ($searchTerm) {
                       $cty->where('name', 'like', "%{$searchTerm}%");
-                  })
+                  }))
                   ->orWhereHas('state', function($st) use ($searchTerm) {
                       $st->where('name', 'like', "%{$searchTerm}%");
                   })
@@ -200,14 +201,15 @@ class HomeController extends Controller
             return response()->json(['jobs' => []]);
         }
 
+        $isAdminSearch = auth()->check() && auth()->user()->isAdmin();
         $jobs = JobPost::where('status', 'approved')
-            ->where(function($query) use ($q) {
+            ->where(function($query) use ($q, $isAdminSearch) {
                 $query->where('title', 'like', "%{$q}%")
                       ->orWhere('description', 'like', "%{$q}%")
-                      ->orWhere('school_name', 'like', "%{$q}%")
+                      ->when($isAdminSearch, fn($sq) => $sq->orWhere('school_name', 'like', "%{$q}%"))
                       ->orWhereHas('subject', fn($sq) => $sq->where('name', 'like', "%{$q}%"))
                       ->orWhereHas('category', fn($cq) => $cq->where('name', 'like', "%{$q}%"))
-                      ->orWhereHas('city', fn($cty) => $cty->where('name', 'like', "%{$q}%"))
+                      ->when($isAdminSearch, fn($cq) => $cq->orWhereHas('city', fn($cty) => $cty->where('name', 'like', "%{$q}%")))
                       ->orWhereHas('state', fn($st) => $st->where('name', 'like', "%{$q}%"));
 
                 if (preg_match('/\d+/', $q, $numMatches)) {
@@ -218,7 +220,7 @@ class HomeController extends Controller
                     }
                 }
             })
-            ->with(['city', 'subject'])
+            ->with(['city', 'state', 'subject'])
             ->latest()
             ->take(6)
             ->get()
@@ -227,7 +229,7 @@ class HomeController extends Controller
                     'id' => $job->id,
                     'title' => $job->title ?? 'Teaching Opportunity',
                     'subject' => $job->subject?->name,
-                    'city' => $job->city?->name,
+                    'city' => $job->getMaskedLocation(),
                     'url' => route('jobs.show', $job->id)
                 ];
             });

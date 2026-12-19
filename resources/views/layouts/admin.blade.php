@@ -216,9 +216,13 @@
                         $pendingAccessReqCount = \Illuminate\Support\Facades\Schema::hasTable('candidate_access_requests')
                             ? \App\Models\CandidateAccessRequest::where('status', 'pending')->count()
                             : 0;
+                        $pendingJobAccessReqCount = \Illuminate\Support\Facades\Schema::hasTable('candidate_job_access_requests')
+                            ? \App\Models\CandidateJobAccessRequest::where('status', 'pending')->count()
+                            : 0;
+                        $totalAccessReqPending = $pendingAccessReqCount + $pendingJobAccessReqCount;
                     @endphp
-                    @if($pendingAccessReqCount > 0)
-                        <span class="ml-auto bg-amber-400 text-[#031b4e] text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $pendingAccessReqCount }}</span>
+                    @if($totalAccessReqPending > 0)
+                        <span class="ml-auto bg-amber-400 text-[#031b4e] text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $totalAccessReqPending }}</span>
                     @endif
                 </a>
                 <a href="{{ route('admin.sharing-files.index') }}"

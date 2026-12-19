@@ -59,7 +59,7 @@
                                     <div class="flex items-center gap-3">
                                         <div
                                             class="w-10 h-10 bg-accent-blue/10 rounded-xl flex items-center justify-center text-accent-blue text-sm font-bold shrink-0 group-hover:scale-110 transition-transform">
-                                            {{ strtoupper(substr($app->jobPost->school_name, 0, 2)) }}
+                                            {{ strtoupper(substr($app->jobPost->getMaskedSchoolName(), 0, 2)) }}
                                         </div>
                                         <div>
                                             <div
@@ -69,14 +69,14 @@
                                                 <i class="fas fa-chevron-down text-[10px] text-text-dark/30 transition-transform"
                                                     :class="expandedId === {{ $app->id }} ? 'rotate-180 text-accent-blue' : ''"></i>
                                             </div>
-                                            <div class="text-xs text-text-dark/40 mt-0.5">{{ $app->jobPost->school_name }}
-                                                &bull; {{ $app->jobPost->city?->name ?? 'N/A' }}</div>
+                                            <div class="text-xs text-text-dark/40 mt-0.5">{{ $app->jobPost->getMaskedSchoolName() }}
+                                                &bull; {{ $app->jobPost->getMaskedLocation() }}</div>
                                         </div>
                                     </div>
                                 </td>
 
                                 <td class="px-6 py-4 text-text-main text-sm font-medium">
-                                    {{ $app->jobPost->school_name }}
+                                    {{ $app->jobPost->getMaskedSchoolName() }}
                                 </td>
                                 <td class="px-6 py-4">
                                     @if($app->interview_date)

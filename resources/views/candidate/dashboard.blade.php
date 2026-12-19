@@ -3,6 +3,8 @@
 @section('candidate_content')
 {{-- Popup Modal for Incomplete Registration / Profile --}}
 @include('candidate.partials.incomplete-profile-modal')
+{{-- Popup Modal for Expired / Quota-Exhausted Plan Renewal --}}
+@include('candidate.partials.renew-plan-modal')
 {{-- Popup Modal for Standard Plan -> Premium Upgrade --}}
 @include('candidate.partials.upgrade-premium-modal')
 
@@ -12,6 +14,7 @@
     $timeGreeting = $istHour < 12 ? 'Good Morning' : ($istHour < 17 ? 'Good Afternoon' : 'Good Evening');
 
     $hasPaidPlan = (bool) ($profile && $profile->has_paid_plan);
+    $isQuotaExhausted = (bool) ($profile && $profile->is_quota_exhausted);
     $isPlanActive = (bool) ($profile && $profile->is_plan_active);
     $isPlanExpired = (bool) ($profile && $profile->is_plan_expired);
     $isAgreementSigned = (bool) ($profile && ($profile->is_agreement_signed || !empty($profile->signature_date_time) || !empty($profile->agreement_pdf_path) || $profile->is_manual_agreement));
@@ -29,7 +32,9 @@
         : null;
 
     $planDaysNote = null;
-    if ($planExpiryDate) {
+    if ($isQuotaExhausted) {
+        $planDaysNote = '0 applications left (Quota full)';
+    } elseif ($planExpiryDate) {
         $nowIstDay = now('Asia/Kolkata')->startOfDay();
         $expIstDay = $planExpiryDate->copy()->timezone('Asia/Kolkata')->startOfDay();
         $diffDays = (int) $nowIstDay->diffInDays($expIstDay, false);
@@ -153,9 +158,13 @@
         $nextStepUrl = route('candidate.wizard', ['step' => 3]);
         $nextStepTone = 'sky';
     } elseif ($isPlanExpired) {
-        $nextStepBadge = 'Plan Expired';
-        $nextStepTitle = 'Renew Your Plan to Keep Applying';
-        $nextStepDescription = 'Your membership plan has expired. Renew now to apply for new vacancies and receive interview calls.';
+        $nextStepBadge = $isQuotaExhausted ? 'Quota Exhausted' : 'Plan Expired';
+        $nextStepTitle = $isQuotaExhausted
+            ? "All {$usedApplications}/{$totalAllowedApplications} Applications Used — Renew Your Plan"
+            : 'Renew Your Plan to Keep Applying';
+        $nextStepDescription = $isQuotaExhausted
+            ? "You have used all {$usedApplications}/{$totalAllowedApplications} applications included in your current plan. Renew your plan to start a fresh cycle and apply to more schools."
+            : 'Your membership plan has expired. Renew now to apply for new vacancies and receive interview calls.';
         $nextStepCtaLabel = 'Renew Now';
         $nextStepUrl = route('candidate.payment.show', ['type' => 'renewal']);
         $nextStepTone = 'rose';
@@ -545,8 +554,12 @@
                                 Complete Profile to Apply
                             @elseif(!$isAgreementSigned)
                                 Agreement Pending
-                            @elseif(!$hasPaidPlan || $isPlanExpired)
+                            @elseif(!$hasPaidPlan)
                                 Plan Activation Required
+                            @elseif($isQuotaExhausted)
+                                Application Quota Exhausted
+                            @elseif($isPlanExpired)
+                                Plan Expired — Renew Required
                             @else
                                 Application Quota Used
                             @endif
@@ -1309,6 +1322,10 @@
                     <p class="text-xs text-slate-300 leading-relaxed">
                         Standard Plan active. Upgrade to Premium and unlock exclusive career benefits.
                     </p>
+                @elseif($profile && $profile->is_quota_exhausted)
+                    <p class="text-xs text-rose-300 leading-relaxed font-medium">
+                        You have used all {{ $usedApplications }}/{{ $totalAllowedApplications }} applications in your plan cycle. Renew your plan to unlock fresh applications.
+                    </p>
                 @elseif($profile && $profile->is_plan_expired)
                     <p class="text-xs text-rose-300 leading-relaxed">
                         Your plan membership has expired. Renew your plan to continue applying and receiving interview calls.
@@ -1320,29 +1337,30 @@
                 @endif
 
                 {{-- Plan Features with Circular Check / Cross Icons --}}
+                @php $isFeatureActive = (bool) ($profile && $profile->is_plan_active); @endphp
                 <div class="space-y-2.5 text-xs">
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan) ? 'text-white font-medium' : 'text-slate-400' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan) ? 'fa-check-circle text-emerald-400' : 'fa-circle text-slate-600 text-[8px] mx-1' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ $isFeatureActive ? 'text-white font-medium' : 'text-slate-400' }}">
+                        <i class="fas {{ $isFeatureActive ? 'fa-check-circle text-emerald-400' : 'fa-circle text-slate-600 text-[8px] mx-1' }} text-sm"></i>
                         <span>Apply to all available jobs</span>
                     </div>
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan) ? 'text-white font-medium' : 'text-slate-400' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan) ? 'fa-check-circle text-emerald-400' : 'fa-circle text-slate-600 text-[8px] mx-1' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ $isFeatureActive ? 'text-white font-medium' : 'text-slate-400' }}">
+                        <i class="fas {{ $isFeatureActive ? 'fa-check-circle text-emerald-400' : 'fa-circle text-slate-600 text-[8px] mx-1' }} text-sm"></i>
                         <span>Profile visibility to schools</span>
                     </div>
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
+                        <i class="fas {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
                         <span>Dedicated Relationship Manager</span>
                     </div>
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
+                        <i class="fas {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
                         <span>Guaranteed Interviews</span>
                     </div>
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
+                        <i class="fas {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
                         <span>Resume Building Assistance</span>
                     </div>
-                    <div class="flex items-center gap-2.5 {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
-                        <i class="fas {{ ($profile && $profile->has_paid_plan && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
+                    <div class="flex items-center gap-2.5 {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'text-white font-medium' : 'text-slate-500' }}">
+                        <i class="fas {{ ($isFeatureActive && $profile->plan_type === 'premium') ? 'fa-check-circle text-emerald-400' : 'fa-times-circle text-red-400/60' }} text-sm"></i>
                         <span>Priority application processing</span>
                     </div>
                 </div>

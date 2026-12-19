@@ -680,7 +680,13 @@
                     <div class="text-xs font-medium text-gray-700">
                         {{ $candidate->profile->plan_started_at ? $candidate->profile->plan_started_at->format('M d, Y') : 'N/A' }}
                         @if($candidate->profile->plan_validity_date)
-                            <span class="text-[10px] text-gray-500 block">Valid till {{ $candidate->profile->plan_validity_date->format('M d, Y') }} ({{ $candidate->profile->plan_status_badge }})</span>
+                            <span class="text-[10px] {{ $candidate->profile->is_plan_expired ? 'text-rose-600 font-bold' : 'text-gray-500' }} block">
+                                @if($candidate->profile->is_quota_exhausted && ! $candidate->profile->is_plan_date_expired)
+                                    Quota Full ({{ $candidate->profile->used_applications }}/{{ $candidate->profile->total_allowed_applications }}) · Expired
+                                @else
+                                    Valid till {{ $candidate->profile->plan_validity_date->format('M d, Y') }} ({{ $candidate->profile->plan_status_badge }})
+                                @endif
+                            </span>
                         @endif
                     </div>
                 </div>

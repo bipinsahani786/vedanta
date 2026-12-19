@@ -128,7 +128,15 @@ class ApplicationController extends Controller
             return back()->with('error', 'Congratulations on being selected! Your current plan has successfully ended. You cannot apply for new jobs at this time.');
         }
 
-        // Limit Check (Applies to all plans)
+        // Date expiry or application limit check
+        if ($profile->is_quota_exhausted) {
+            return back()->with('error', 'You have reached your maximum allowed applications for your current plan. Please renew your plan to apply.');
+        }
+
+        if ($profile->is_plan_date_expired) {
+            return back()->with('error', 'Your current membership plan has expired. Please renew your plan to continue applying.');
+        }
+
         if ($profile->used_applications >= $profile->total_allowed_applications) {
             return back()->with('error', 'You have reached your maximum allowed applications for your current plan.');
         }
@@ -142,10 +150,12 @@ class ApplicationController extends Controller
 
         $profile->increment('used_applications');
 
-        // Send Application Submitted confirmation email to Candidate
+        // Send Application Submitted confirmation email to Candidate (mask hidden school name unless approved)
         \App\Services\CandidateLifecycleMailService::send($user, 'Application Submitted', [
             'job_title' => $job->title,
-            'school_name' => $job->school_name ?? $job->user?->name ?? 'Partner Educational Institution',
+            'school_name' => $user->canViewJobProtectedDetails($job)
+                ? ($job->school_name ?? 'Partner Educational Institution')
+                : 'Partner Educational Institution (Details Shared Upon Approval)',
         ]);
 
         // Check if they need a warning (1 remaining)

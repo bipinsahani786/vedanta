@@ -284,13 +284,36 @@ class CandidateProfile extends Model
         return Carbon::parse($this->plan_started_at)->addMonths($this->plan_duration_months);
     }
 
-    public function getIsPlanExpiredAttribute(): bool
+    public function getIsPlanDateExpiredAttribute(): bool
     {
         if (! $this->has_paid_plan || ! $this->plan_started_at) {
             return false;
         }
 
         return $this->plan_validity_date ? $this->plan_validity_date->isPast() : false;
+    }
+
+    public function getIsQuotaExhaustedAttribute(): bool
+    {
+        if (! $this->has_paid_plan) {
+            return false;
+        }
+
+        $allowed = (int) ($this->total_allowed_applications ?? 0);
+        if ($allowed <= 0) {
+            return false;
+        }
+
+        return (int) ($this->used_applications ?? 0) >= $allowed;
+    }
+
+    public function getIsPlanExpiredAttribute(): bool
+    {
+        if (! $this->has_paid_plan) {
+            return false;
+        }
+
+        return $this->is_plan_date_expired || $this->is_quota_exhausted;
     }
 
     public function getIsPlanActiveAttribute(): bool
@@ -332,11 +355,6 @@ class CandidateProfile extends Model
         );
 
         $hasPayment = (bool) ($this->initial_fee_paid || $this->is_fee_paid || ($this->paid_amount ?? 0) >= 500);
-
-        // If explicitly stamped with registration_completed_at, candidate must at least have profile details
-        if (! empty($this->registration_completed_at)) {
-            return $hasDetails;
-        }
 
         return (bool) ($hasDetails && $hasAgreement && $hasPayment);
     }
@@ -381,12 +399,8 @@ class CandidateProfile extends Model
     public function scopeRegistrationCompleted($query)
     {
         return $query->withCompletedDetails()
-            ->where(function ($q) {
-                $q->whereNotNull('registration_completed_at')
-                    ->orWhere(function ($sub) {
-                        $sub->withSignedAgreement()->withPaidPlan();
-                    });
-            });
+            ->withSignedAgreement()
+            ->withPaidPlan();
     }
 
     /**
