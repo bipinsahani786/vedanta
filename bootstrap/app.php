@@ -31,7 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'candidate/payment/callback',
             'candidate/wizard/callback',
             'candidate/service-charge/callback',
-            'webhook/phonepe'
+            'webhook/phonepe',
+            'email/unsubscribe/*',
+            'job-alerts/unsubscribe/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

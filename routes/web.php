@@ -115,11 +115,19 @@ Route::get('/candidate', function () {
 Route::post('/job-alerts/subscribe', [JobAlertSubscriptionController::class, 'subscribe'])
     ->middleware('throttle:10,1')
     ->name('job-alerts.subscribe');
-Route::get('/job-alerts/unsubscribe/{token}', [JobAlertSubscriptionController::class, 'unsubscribe'])
+Route::match(['get', 'post'], '/job-alerts/unsubscribe/{token}', [JobAlertSubscriptionController::class, 'unsubscribe'])
     ->name('job-alerts.unsubscribe');
 Route::post('/job-alerts/resubscribe/{token}', [JobAlertSubscriptionController::class, 'resubscribe'])
     ->middleware('throttle:10,1')
     ->name('job-alerts.resubscribe');
+
+// Bulk Email Opt-Out / RFC 8058 One-Click Unsubscribe (Signed URLs)
+Route::match(['get', 'post'], '/email/unsubscribe/{user}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'unsubscribe'])
+    ->middleware('signed')
+    ->name('email.unsubscribe');
+Route::post('/email/resubscribe/{user}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'resubscribe'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('email.resubscribe');
 
 // Resume Builder (Public)
 Route::get('/resume-builder', [ResumeBuilderController::class, 'index'])->name('resume.builder');
