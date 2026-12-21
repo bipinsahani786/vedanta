@@ -1077,15 +1077,33 @@ class CrmController extends Controller
                 'follow_up_date' => null,
             ]);
 
+            $isResignRequest = (bool) (
+                $profile->is_agreement_signed
+                || ! empty($profile->signature_data)
+                || ! empty($profile->signature_date_time)
+                || ! empty($profile->agreement_signed_at)
+                || ! empty($profile->agreement_pdf_path)
+            );
+
+            $notifTitle = $isResignRequest
+                ? 'Action Required: Re-sign Agreement & Update Photo'
+                : 'Agreement Signature Required';
+            $notifMessage = $isResignRequest
+                ? 'Vedanta team has requested you to re-sign your placement agreement with a clear live camera photo.'
+                : 'Vedanta team has sent you the placement agreement link. Please sign digitally to complete onboarding.';
+            $notifUrl = $isResignRequest
+                ? route('candidate.agreement.show', ['sign' => 1])
+                : route('candidate.wizard', ['step' => 1]);
+
             DB::table('notifications')->insert([
                 'id' => Str::uuid()->toString(),
                 'type' => 'App\Notifications\AgreementLinkSent',
                 'notifiable_type' => 'App\Models\User',
                 'notifiable_id' => $candidate->id,
                 'data' => json_encode([
-                    'title' => 'Agreement Signature Required',
-                    'message' => 'Vedanta team has sent you the placement agreement link. Please sign digitally to complete onboarding.',
-                    'url' => route('candidate.wizard', ['step' => 1]),
+                    'title' => $notifTitle,
+                    'message' => $notifMessage,
+                    'url' => $notifUrl,
                 ]),
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -1094,7 +1112,7 @@ class CrmController extends Controller
             $wa = app(KrayaWhatsAppService::class);
             $wa->sendEventTemplate('onboarding_agreement_reminder', $candidate->phone, $candidate->name, [$wa->firstName($candidate->name, 'Candidate')], $candidate->id, auth()->id());
 
-            return back()->with('success', "Agreement link emailed & tracked for {$candidate->name} ({$candidate->email}).");
+            return back()->with('success', ($isResignRequest ? 'Agreement re-sign request emailed & shown on candidate dashboard' : 'Agreement link emailed & tracked') . " for {$candidate->name} ({$candidate->email}).");
         } catch (\Throwable $e) {
             Log::error('Send Agreement Link Error: '.$e->getMessage());
 

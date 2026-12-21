@@ -187,6 +187,38 @@
 
 <div class="space-y-5 pb-8">
 
+    {{-- Admin Agreement Re-sign Request Banner --}}
+    @if($profile && $profile->is_agreement_signed && $profile->needs_agreement_resign)
+        <div class="rounded-2xl border-2 border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-[#0b2357] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+            <div class="flex items-start gap-3.5 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-lg shrink-0">
+                    <i class="fas fa-camera"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 text-[10px] font-black uppercase tracking-wider">Action Required</span>
+                        @if($profile->agreement_link_sent_at)
+                            <span class="text-[11px] text-amber-100/80 font-medium">
+                                Requested {{ \Carbon\Carbon::parse($profile->agreement_link_sent_at)->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST
+                            </span>
+                        @endif
+                    </div>
+                    <h3 class="text-sm sm:text-base font-black text-white mt-1">
+                        Admin Requested Agreement Re-sign &amp; Updated Live Photo
+                    </h3>
+                    <p class="text-xs text-slate-200/90 mt-0.5 leading-relaxed">
+                        Please re-sign your placement agreement with a clear live camera photo so your verification PDF can be updated.
+                    </p>
+                </div>
+            </div>
+            <a href="{{ route('candidate.agreement.show', ['sign' => 1]) }}"
+               class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-md transition-all shrink-0 inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                <i class="fas fa-file-signature"></i>
+                <span>Re-sign Agreement Now</span>
+            </a>
+        </div>
+    @endif
+
     {{-- Flash Alerts --}}
     @php
         $flashAlertStyles = [

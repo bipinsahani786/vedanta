@@ -1,6 +1,6 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 20px;">
-    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 55px; max-width: 100%;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 55px; max-width: 100%;">
 </div>
 
 # Candidate Profile Access: {{ $accessRequest->statusLabel() }}
@@ -15,7 +15,7 @@ Your request to access candidate profile **{{ $candidateRef }}** has been review
 <x-mail::panel>
 ### Basic Profile Overview
 - **Candidate ID:** {{ $profile?->vpa_id ?? ('#'.$candidate?->id) }}
-- **Category / Subject:** {{ $profile?->category?->name ?? 'General' }} · {{ $profile?->subject?->name ?? 'General' }}
+- **Category / Subject:** {{ $profile?->category?->name ?? 'General' }} Â· {{ $profile?->subject?->name ?? 'General' }}
 - **Highest Qualification:** {{ $profile?->highestQualification?->name ?? 'N/A' }}
 - **Experience:** {{ (int) ($profile?->experience_years ?? 0) }} Year(s)
 - **Current / Last Salary:** {{ $profile?->current_salary ?: 'Not Disclosed' }}

@@ -19,6 +19,30 @@
         </div>
     @endif
 
+    @if($profile->is_agreement_signed && $profile->needs_agreement_resign)
+        <div class="mb-6 bg-amber-500/15 border-2 border-amber-400/50 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                    <i class="fas fa-camera"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-text-main">Admin Requested You to Re-sign &amp; Update Photo</h3>
+                    <p class="text-xs text-text-dark/70 mt-0.5">
+                        @if($profile->agreement_link_sent_at)
+                            Requested on {{ \Carbon\Carbon::parse($profile->agreement_link_sent_at)->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST.
+                        @endif
+                        Please capture a clear live camera photo and draw your signature below.
+                    </p>
+                </div>
+            </div>
+            @if(!($forceSignForm ?? false))
+                <a href="{{ route('candidate.agreement.show', ['sign' => 1]) }}" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+                    <i class="fas fa-file-signature"></i> Re-sign Now
+                </a>
+            @endif
+        </div>
+    @endif
+
     {{-- Agreement Card --}}
     <div class="bg-card-bg rounded-2xl border border-card-border overflow-hidden shadow-xl reveal reveal-delay-1">
 

@@ -1,6 +1,6 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 25px;">
-    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 60px; max-width: 100%;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 60px; max-width: 100%;">
 </div>
 
 # Application Forwarded to School
@@ -11,7 +11,7 @@ Regarding your application for **{{ $application->jobPost->title }}**:
 
 Your application and CV have been forwarded to the school for review. The school will assess your profile and let us know whether you have been shortlisted.
 
-We’ll share the school’s decision with you by email as soon as we receive it. Thank you for your patience and interest in this opportunity.
+Weâ€™ll share the schoolâ€™s decision with you by email as soon as we receive it. Thank you for your patience and interest in this opportunity.
 
 @if($application->remarks)
 <x-mail::panel>

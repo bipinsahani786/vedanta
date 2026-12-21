@@ -1,6 +1,6 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 25px;">
-    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 60px; max-width: 100%;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 60px; max-width: 100%;">
 </div>
 
 # Invoice Updated
@@ -11,9 +11,9 @@ Your Service Charge Invoice (ID: #{{ $invoice->id }}) has been recently **update
 
 <x-mail::panel>
 ### Updated Invoice Details:
-- **Base Amount:** ₹{{ number_format($invoice->amount, 2) }}
-- **Late Fee:** ₹{{ number_format($invoice->late_fee, 2) }}
-- **Total Amount Due:** ₹{{ number_format($invoice->amount + $invoice->late_fee, 2) }}
+- **Base Amount:** â‚¹{{ number_format($invoice->amount, 2) }}
+- **Late Fee:** â‚¹{{ number_format($invoice->late_fee, 2) }}
+- **Total Amount Due:** â‚¹{{ number_format($invoice->amount + $invoice->late_fee, 2) }}
 - **Due Date:** {{ \Carbon\Carbon::parse($invoice->due_date)->format('d M, Y') }}
 - **Status:** <strong style="text-transform: uppercase;">{{ $invoice->status }}</strong>
 </x-mail::panel>
