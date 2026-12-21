@@ -579,24 +579,24 @@ class CrmController extends Controller
 
         if ($search = \App\Support\AdminSearchHelper::term($request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhereHas('profile', function ($pq) use ($search) {
-                        $pq->where('vpa_id', 'like', "%{$search}%")
-                            ->orWhere('agreement_id', 'like', "%{$search}%")
-                            ->orWhere('payment_id', 'like', "%{$search}%")
-                            ->orWhere('current_school', 'like', "%{$search}%")
-                            ->orWhere('address', 'like', "%{$search}%")
-                            ->orWhere('plan_type', 'like', "%{$search}%")
-                            ->orWhere('other_qualifications', 'like', "%{$search}%")
-                            ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('subject', fn ($sq) => $sq->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('highestQualification', fn ($qq) => $qq->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('preferredCity', fn ($cty) => $cty->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('preferredState', fn ($st) => $st->where('name', 'like', "%{$search}%"));
-                    });
+                \App\Support\AdminSearchHelper::whereLikeCI($q, 'users.name', $search);
+                \App\Support\AdminSearchHelper::orWhereLikeCI($q, 'users.email', $search);
+                $q->orWhereHas('profile', function ($pq) use ($search) {
+                    \App\Support\AdminSearchHelper::whereLikeCI($pq, 'vpa_id', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'agreement_id', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'payment_id', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'current_school', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'address', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'plan_type', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'other_qualifications', $search);
+                    $pq->orWhereHas('category', fn ($cq) => \App\Support\AdminSearchHelper::whereLikeCI($cq, 'name', $search))
+                        ->orWhereHas('subject', fn ($sq) => \App\Support\AdminSearchHelper::whereLikeCI($sq, 'name', $search))
+                        ->orWhereHas('highestQualification', fn ($qq) => \App\Support\AdminSearchHelper::whereLikeCI($qq, 'name', $search))
+                        ->orWhereHas('preferredCity', fn ($cty) => \App\Support\AdminSearchHelper::whereLikeCI($cty, 'name', $search))
+                        ->orWhereHas('preferredState', fn ($st) => \App\Support\AdminSearchHelper::whereLikeCI($st, 'name', $search));
+                });
 
-                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'users.phone', $search);
 
                 if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
                     $q->orWhere('users.id', $numId);
@@ -1117,7 +1117,10 @@ class CrmController extends Controller
                 $fullFilePath = Storage::disk('public')->path($profile->agreement_pdf_path);
                 $cleanName = str_replace(' ', '_', $candidate->name ?? 'Candidate');
 
-                return response()->download($fullFilePath, 'Candidate_Agreement_'.$cleanName.'.pdf');
+                return response()->download($fullFilePath, 'Candidate_Agreement_'.$cleanName.'.pdf', [
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
+                ]);
             }
 
             // Always generate a fresh PDF (same as what the candidate agreement section/preview shows)
@@ -1145,7 +1148,12 @@ class CrmController extends Controller
 
             $cleanName = str_replace(' ', '_', $candidate->name ?? 'Candidate');
 
-            return $pdf->download('Candidate_Agreement_'.$cleanName.'.pdf');
+            return response($pdf->output(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="Candidate_Agreement_'.$cleanName.'.pdf"',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+            ]);
         } catch (Throwable $e) {
             Log::error("Admin agreement download failed for Candidate ID {$id}: ".$e->getMessage()."\nTrace: ".$e->getTraceAsString());
 

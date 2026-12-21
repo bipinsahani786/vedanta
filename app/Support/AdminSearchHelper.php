@@ -59,12 +59,31 @@ class AdminSearchHelper
         return null;
     }
 
+    public static function lower(string $search): string
+    {
+        return mb_strtolower(trim($search), 'UTF-8');
+    }
+
+    /**
+     * Case-insensitive LIKE match that works even under binary / case-sensitive MySQL collations.
+     */
+    public static function whereLikeCI(Builder $query, string $column, string $search, string $boolean = 'and'): void
+    {
+        $pattern = '%' . self::lower($search) . '%';
+        $query->whereRaw("LOWER(COALESCE({$column}, '')) LIKE ?", [$pattern], $boolean);
+    }
+
+    public static function orWhereLikeCI(Builder $query, string $column, string $search): void
+    {
+        self::whereLikeCI($query, $column, $search, 'or');
+    }
+
     /**
      * Portable MySQL + SQLite OR match against a phone column ignoring spaces/dashes/+.
      */
     public static function orWherePhoneLike(Builder $query, string $column, string $search): void
     {
-        $query->orWhere($column, 'like', "%{$search}%");
+        self::orWhereLikeCI($query, $column, $search);
         $digits = self::phoneDigits($search);
         if ($digits !== null) {
             $expr = "REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({$column}, ''), ' ', ''), '-', ''), '+', ''), '(', '')";
