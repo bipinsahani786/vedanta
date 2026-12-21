@@ -114,7 +114,10 @@ class AgreementController extends Controller
                 $fullFilePath = Storage::disk('public')->path($profile->agreement_pdf_path);
                 $cleanName = preg_replace('/[^A-Za-z0-9_]/', '_', $user->name ?? 'Candidate');
 
-                return response()->download($fullFilePath, 'Candidate_Agreement_'.$cleanName.'.pdf');
+                return response()->download($fullFilePath, 'Candidate_Agreement_'.$cleanName.'.pdf', [
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
+                ]);
             }
 
             // Always generate a fresh PDF (same as what the agreement preview section shows)
@@ -142,7 +145,12 @@ class AgreementController extends Controller
                 'defaultFont'          => 'DejaVu Sans',
             ]);
 
-            return $pdf->download('Candidate_Agreement_'.$cleanName.'.pdf');
+            return response($pdf->output(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="Candidate_Agreement_'.$cleanName.'.pdf"',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+            ]);
         } catch (\Throwable $e) {
             \Log::error('Agreement download failed: '.$e->getMessage());
 
@@ -175,15 +183,9 @@ class AgreementController extends Controller
             return null;
         }
 
-        // Never overwrite a manual admin upload unless explicitly forced with regenerate parameter
-        if ($profile->agreement_pdf_path && Storage::disk('public')->exists($profile->agreement_pdf_path)) {
-            if ($profile->is_manual_agreement && ! request()->has('regenerate')) {
-                return $profile->agreement_pdf_path;
-            }
-
-            if (! $forceRegenerate) {
-                return $profile->agreement_pdf_path;
-            }
+        // Only skip regeneration for an existing PDF when NOT explicitly force-regenerating (e.g. re-signing)
+        if (! $forceRegenerate && $profile->agreement_pdf_path && Storage::disk('public')->exists($profile->agreement_pdf_path)) {
+            return $profile->agreement_pdf_path;
         }
 
         $fileName = self::generateDomPdfAgreement($user, $profile);
@@ -211,6 +213,8 @@ class AgreementController extends Controller
                 return response()->file($fullPath, [
                     'Content-Type' => 'application/pdf',
                     'Content-Disposition' => 'inline; filename="Candidate_Agreement_'.$cleanName.'.pdf"',
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
                 ]);
             }
         }
@@ -238,7 +242,12 @@ class AgreementController extends Controller
 
         $cleanName = preg_replace('/[^A-Za-z0-9_]/', '_', $user->name ?? 'Candidate');
 
-        return $pdf->stream('Candidate_Agreement_'.$cleanName.'.pdf');
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Candidate_Agreement_'.$cleanName.'.pdf"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     public static function generateDomPdfAgreement($user, $profile)

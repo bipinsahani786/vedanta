@@ -35,18 +35,18 @@ class UserController extends Controller
         if ($request->filled('search')) {
             $search = \App\Support\AdminSearchHelper::term($request->search);
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('role', 'like', "%{$search}%")
-                    ->orWhereHas('profile', function ($pq) use ($search) {
-                        $pq->where('vpa_id', 'like', "%{$search}%")
-                            ->orWhere('agreement_id', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('employerProfile', function ($ep) use ($search) {
-                        $ep->where('school_name', 'like', "%{$search}%")
-                            ->orWhere('contact_person', 'like', "%{$search}%");
-                    });
-                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'phone', $search);
+                \App\Support\AdminSearchHelper::whereLikeCI($q, 'users.name', $search);
+                \App\Support\AdminSearchHelper::orWhereLikeCI($q, 'users.email', $search);
+                \App\Support\AdminSearchHelper::orWhereLikeCI($q, 'users.role', $search);
+                $q->orWhereHas('profile', function ($pq) use ($search) {
+                    \App\Support\AdminSearchHelper::whereLikeCI($pq, 'vpa_id', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($pq, 'agreement_id', $search);
+                })
+                ->orWhereHas('employerProfile', function ($ep) use ($search) {
+                    \App\Support\AdminSearchHelper::whereLikeCI($ep, 'school_name', $search);
+                    \App\Support\AdminSearchHelper::orWhereLikeCI($ep, 'contact_person', $search);
+                });
+                \App\Support\AdminSearchHelper::orWherePhoneLike($q, 'users.phone', $search);
                 if ($numId = \App\Support\AdminSearchHelper::extractNumericId($search)) {
                     $q->orWhere('users.id', $numId);
                 }
