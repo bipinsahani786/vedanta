@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\EmailDeliverability;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -31,8 +32,11 @@ class AgreementLinkMail extends Mailable
      */
     public function envelope(): Envelope
     {
+        $replyTo = EmailDeliverability::replyToAddress();
+
         return new Envelope(
-            subject: 'Action Required: Sign Your Registration Agreement - ' . config('app.name'),
+            subject: 'Complete Your Registration Agreement - ' . config('app.name'),
+            replyTo: $replyTo ? [$replyTo] : [],
         );
     }
 
@@ -43,6 +47,11 @@ class AgreementLinkMail extends Mailable
     {
         return new Content(
             markdown: 'emails.agreement_link',
+            text: 'emails.agreement_link_text',
+            with: [
+                'candidate' => $this->candidate,
+                'signUrl' => $this->signUrl,
+            ],
         );
     }
 
