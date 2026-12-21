@@ -1,13 +1,13 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 24px;">
-    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 54px; max-width: 100%; width: auto;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 54px; max-width: 100%; width: auto;">
 </div>
 
-# Welcome to Vedanta Placement Agency®
+# Welcome to Vedanta Placement AgencyÂ®
 
 Hello **{{ $user->name }}**,
 
-You have been registered on **Vedanta Placement Agency®** ({{ $roleLabel }}).
+You have been registered on **Vedanta Placement AgencyÂ®** ({{ $roleLabel }}).
 
 To activate your access and secure your account, please set a new password using the reset link below.
 
@@ -32,5 +32,5 @@ If the button above does not work, copy and paste this direct password reset lin
 Need help? Contact us at [info@vedantaplacementagency.in](mailto:info@vedantaplacementagency.in) or **+91-7070938975**.
 
 Warm regards,<br>
-**Vedanta Placement Agency®**
+**Vedanta Placement AgencyÂ®**
 </x-mail::message>

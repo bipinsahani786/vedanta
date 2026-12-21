@@ -9,6 +9,28 @@ use Illuminate\Support\Facades\URL;
 
 class EmailDeliverability
 {
+    public static function logoUrl(): string
+    {
+        $explicit = trim((string) env('MAIL_LOGO_URL', ''));
+        if ($explicit !== '' && filter_var($explicit, FILTER_VALIDATE_URL)) {
+            return $explicit;
+        }
+
+        $appUrl = rtrim((string) config('app.url', ''), '/');
+        $host = strtolower((string) parse_url($appUrl, PHP_URL_HOST));
+        $isLocal = $host === ''
+            || $host === 'localhost'
+            || $host === '127.0.0.1'
+            || str_ends_with($host, '.test')
+            || str_ends_with($host, '.local');
+
+        if (! $isLocal) {
+            return $appUrl . '/images/logo.png';
+        }
+
+        return 'https://vedantaplacementagency.in/images/logo.png';
+    }
+
     public static function replyToAddress(): ?Address
     {
         $address = trim((string) (env('MAIL_REPLY_TO_ADDRESS') ?: config('mail.from.address')));

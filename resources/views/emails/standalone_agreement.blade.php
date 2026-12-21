@@ -1,6 +1,6 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 24px;">
-    <img src="{{ asset('images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 54px; width: auto;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 54px; width: auto;">
 </div>
 
 @if($mode === 'signed_copy')
@@ -24,7 +24,7 @@ Download Signed Agreement PDF
 </x-mail::button>
 
 @else
-# {{ $mode === 'resend' ? 'Agreement Link Resent — Action Required' : 'Service Agreement — Digital Signature Requested' }}
+# {{ $mode === 'resend' ? 'Agreement Link Resent â€” Action Required' : 'Service Agreement â€” Digital Signature Requested' }}
 
 Hello **{{ $agreement->recipient_name ?: $agreement->recipient_email }}**,
 
@@ -61,6 +61,6 @@ If the button does not open automatically, copy and paste this secure link into 
 Need assistance? Reply to this email or contact us at [info@vedantaplacementagency.in](mailto:info@vedantaplacementagency.in) or **+91-7070938975**.
 
 Warm regards,<br>
-**Vedanta Placement Agency®**  
+**Vedanta Placement AgencyÂ®**  
 Patna, Bihar, India
 </x-mail::message>

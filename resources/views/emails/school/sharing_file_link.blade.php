@@ -1,6 +1,6 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 20px;">
-    <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 55px; max-width: 100%;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 55px; max-width: 100%;">
 </div>
 
 # Candidate Sharing File Ready: {{ $sharingFile->title }}

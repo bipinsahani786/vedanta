@@ -1,13 +1,13 @@
 <x-mail::message>
 <div style="text-align: center; margin-bottom: 24px;">
-    <img src="{{ asset('images/logo.png') }}" alt="Vedanta Placement Agency" style="height: 52px; width: auto;">
+    <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency" style="height: 52px; width: auto;">
 </div>
 
 # Temporary Password Issued
 
 Hello **{{ $candidate->name }}**,
 
-An administrator at **Vedanta Placement Agency®** has set a **temporary password** for your candidate account so you can sign in cleanly.
+An administrator at **Vedanta Placement AgencyÂ®** has set a **temporary password** for your candidate account so you can sign in cleanly.
 
 <x-mail::panel>
 **Login Email:** {{ $candidate->email }}<br>
@@ -28,5 +28,5 @@ If you prefer to set a new password directly using self-service recovery instead
 If you did not expect this change, please reset your password immediately or contact [info@vedantaplacementagency.in](mailto:info@vedantaplacementagency.in) / **+91-7070938975**.
 
 Warm regards,<br>
-**Vedanta Placement Agency®**
+**Vedanta Placement AgencyÂ®**
 </x-mail::message>

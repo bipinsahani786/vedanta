@@ -26,7 +26,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ url('/images/logo.png') }}" alt="Vedanta Placement Agency">
+            <img src="{{ \App\Support\EmailDeliverability::logoUrl() }}" alt="Vedanta Placement Agency">
         </div>
         
         <div class="content">
