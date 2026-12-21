@@ -149,6 +149,23 @@ class CandidateProfile extends Model
             Storage::disk('public')->exists($this->manual_agreement_path);
     }
 
+    /**
+     * True when Admin sent a fresh agreement link after the candidate's last signature.
+     */
+    public function getNeedsAgreementResignAttribute(): bool
+    {
+        if (empty($this->agreement_link_sent_at)) {
+            return false;
+        }
+
+        $lastSigned = $this->agreement_signed_at ?: $this->signature_date_time;
+        if (! $lastSigned) {
+            return true;
+        }
+
+        return Carbon::parse($this->agreement_link_sent_at)->gt(Carbon::parse($lastSigned));
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class);
