@@ -205,6 +205,26 @@
                     class="sidebar-link {{ request()->routeIs('admin.crm.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
                     <i class="fas fa-users-cog w-5 text-center"></i> Candidates CRM
                 </a>
+                <a href="{{ route('admin.follow-ups.index') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.follow-ups.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
+                    <i class="fas fa-calendar-check w-5 text-center"></i> Follow-ups
+                    @php
+                        $todayIst = \Carbon\Carbon::now('Asia/Kolkata')->toDateString();
+                        $dueCandFuCount = \Illuminate\Support\Facades\Schema::hasTable('crm_follow_ups')
+                            ? \App\Models\CrmFollowUp::where('status', 'open')->whereNotNull('follow_up_date')->whereDate('follow_up_date', '<=', $todayIst)->count()
+                            : 0;
+                        $dueLeadFuCount = \Illuminate\Support\Facades\Schema::hasTable('lead_follow_ups')
+                            ? \App\Models\LeadFollowUp::whereNotNull('follow_up_date')
+                                ->whereDate('follow_up_date', '<=', $todayIst)
+                                ->whereHas('lead', fn ($lq) => $lq->where('status', '!=', 'closed'))
+                                ->count()
+                            : 0;
+                        $totalDueFuCount = $dueCandFuCount + $dueLeadFuCount;
+                    @endphp
+                    @if($totalDueFuCount > 0)
+                        <span class="ml-auto bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{{ $totalDueFuCount }}</span>
+                    @endif
+                </a>
                 <a href="{{ route('admin.schools.index') }}"
                     class="sidebar-link {{ request()->routeIs('admin.schools.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
                     <i class="fas fa-school w-5 text-center"></i> Schools CRM

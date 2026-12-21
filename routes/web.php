@@ -603,6 +603,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/crm/candidates/add-to-sharing-file', [CrmController::class, 'addToSharingFile'])->name('crm.candidate.add-to-sharing-file');
 
     // School Candidate Profile Access Requests & Audit Log (+ Candidate -> Job School Access Requests)
+    Route::get('/follow-ups', [App\Http\Controllers\Admin\FollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::post('/follow-ups/{type}/{id}/close', [App\Http\Controllers\Admin\FollowUpController::class, 'close'])->name('follow-ups.close');
+    Route::post('/follow-ups/{type}/{id}/reschedule', [App\Http\Controllers\Admin\FollowUpController::class, 'reschedule'])->name('follow-ups.reschedule');
     Route::get('/access-requests', [CandidateAccessRequestController::class, 'index'])->name('access-requests.index');
     Route::post('/access-requests/bulk-action', [CandidateAccessRequestController::class, 'bulkAction'])->name('access-requests.bulk-action');
     Route::post('/access-requests/job-access/bulk-action', [CandidateAccessRequestController::class, 'bulkJobAccessAction'])->name('access-requests.job-access.bulk-action');
