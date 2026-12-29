@@ -37,6 +37,9 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <link rel="stylesheet" href="{{ asset('preloader/css/preloader.css') }}?v=3.0">
+    <noscript><style>#vpl{display:none!important}</style></noscript>
+
     <style>
         .marquee-swiper {
             -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
@@ -234,7 +237,7 @@
 
 <body class="bg-secondary-bg text-text-dark {{ session()->has('impersonate_admin_id') && auth()->check() ? 'pt-10' : '' }}">
 
-    <!-- Preloader removed per user request -->
+    @include('partials.preloader')
 
     @if(session()->has('impersonate_admin_id') && auth()->check())
         <div class="fixed top-0 left-0 w-full z-[9999] bg-gradient-to-r from-red-600 to-red-500 text-white text-center py-2 px-4 shadow-lg flex justify-center items-center gap-4 text-sm font-semibold">
@@ -436,7 +439,7 @@
     <header id="main-header"
         class="sticky top-10 md:top-12 w-[96%] lg:w-[94%] xl:w-[92%] 2xl:w-[90%] max-w-[1440px] mx-auto bg-[#040e2d]/80 backdrop-blur-md border border-white/20 rounded-full px-5 lg:px-7 py-2.5 flex justify-between items-center z-[100] transition-all duration-500 shadow-xl mt-2 lg:mt-4">
         <a href="{{ route('home') }}" class="flex items-center no-underline py-1 shrink-0">
-            <img src="/images/logo.png?v={{ time() }}" alt="Vedanta Placement Agency®"
+            <img src="/images/logo.png?v={{ time() }}" alt="Vedanta Placement Agency®" data-vpl-target
                 class="logo-img h-9 md:h-11 w-auto object-contain transition-all duration-300">
         </a>
         <nav class="hidden lg:flex items-center">
@@ -453,8 +456,8 @@
                 <li><a href="{{ route('jobs') }}"
                         class="{{ request()->routeIs('jobs') ? 'active-link after:w-full' : 'nav-link hover:after:w-full' }} whitespace-nowrap font-bold text-[12.5px] xl:text-[13.5px] 2xl:text-[15px] transition-all relative after:content-[''] after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:bg-accent-blue after:transition-all {{ !request()->routeIs('jobs') ? 'after:w-0' : '' }}">Jobs</a>
                 </li>
-                <li><a href="{{ route('resume.builder') }}"
-                        class="{{ request()->routeIs('resume.builder') ? 'active-link after:w-full' : 'nav-link hover:after:w-full' }} whitespace-nowrap font-bold text-[12.5px] xl:text-[13.5px] 2xl:text-[15px] transition-all relative after:content-[''] after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:bg-accent-blue after:transition-all {{ !request()->routeIs('resume.builder') ? 'after:w-0' : '' }}">Resume
+                <li><a href="https://cv.vedantaplacementagency.in/" target="_blank" rel="noopener noreferrer"
+                        class="nav-link hover:after:w-full whitespace-nowrap font-bold text-[12.5px] xl:text-[13.5px] 2xl:text-[15px] transition-all relative after:content-[''] after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:bg-accent-blue after:transition-all after:w-0">Resume
                         Builder <span
                             class="bg-accent-yellow text-white text-[9px] px-1.5 py-0.5 rounded uppercase font-extrabold ml-1 relative -top-1">Free</span></a>
                 </li>
@@ -625,8 +628,8 @@
                 <li><a href="{{ route('jobs') }}"
                         class="{{ request()->routeIs('jobs') ? 'text-accent-blue' : 'text-text-main hover:text-accent-blue' }} transition-colors">Jobs</a>
                 </li>
-                <li><a href="{{ route('resume.builder') }}"
-                        class="{{ request()->routeIs('resume.builder') ? 'text-accent-blue' : 'text-text-main hover:text-accent-blue' }} transition-colors">Resume
+                <li><a href="https://cv.vedantaplacementagency.in/" target="_blank" rel="noopener noreferrer"
+                        class="text-text-main hover:text-accent-blue transition-colors">Resume
                         Builder <span
                             class="bg-accent-yellow text-white text-[8px] px-1 py-0.5 rounded uppercase font-bold ml-1 relative -top-1">Free</span></a>
                 </li>
@@ -879,7 +882,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="{{ route('resume.builder') }}" class="hover:text-[#129aef] transition-colors inline-flex items-center gap-1.5">
+                            <a href="https://cv.vedantaplacementagency.in/" target="_blank" rel="noopener noreferrer" class="hover:text-[#129aef] transition-colors inline-flex items-center gap-1.5">
                                 <i class="fas fa-chevron-right text-[9px] text-[#129aef]"></i> Resume Builder
                                 <span class="bg-[#ffb800] text-[#040e2d] text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase">Free</span>
                             </a>
@@ -1447,6 +1450,7 @@
     @include('partials.whatsapp-lead-modal')
 
     @stack('scripts')
+    <script src="{{ asset('preloader/js/preloader.js') }}?v=3.0"></script>
 </body>
 
 </html>
