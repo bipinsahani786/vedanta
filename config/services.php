@@ -59,6 +59,7 @@ return [
         'whatsapp_token' => env('KRAYA_WHATSAPP_TOKEN', ''),
         'whatsapp_from' => env('KRAYA_WHATSAPP_FROM', '916205222537'),
         'whatsapp_verify_ssl' => env('KRAYA_WHATSAPP_VERIFY_SSL', true),
+        'account_status_api_key' => env('KRAYA_ACCOUNT_STATUS_API_KEY', ''),
     ],
 
 ];

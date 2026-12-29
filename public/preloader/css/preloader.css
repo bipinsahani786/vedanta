@@ -1,0 +1,154 @@
+/* Vedanta Placement Agency - Preloader  |  v3.0 "Story + fly to header"
+   Full-screen blue curtain. The logo BUILDS ITSELF in ~2 seconds:
+   shield closes -> candidate arrives -> teacher's arm of V -> orange "selected" tick
+   -> graduation cap lands & hops -> gold arc -> 3 stars.  Then the curtain fades out.   */
+
+:root{
+  --vpl-bg:#0a2463;          /* logo blue */
+  --vpl-bg-2:#051846;        /* darker edge for subtle vignette */
+  --vpl-size:clamp(100px,min(32vw,25vh),220px);   /* logo size: fits phone, tablet, laptop, big desktop, landscape */
+}
+
+#vpl{
+  position:fixed; inset:0; z-index:2147483647; height:100vh; height:100dvh; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  opacity:1; visibility:visible;
+  transition:opacity .4s ease, visibility 0s linear .4s;
+  animation:vpl-failsafe .4s ease 8s forwards;   /* if JS fails, curtain lifts after 8s */
+}
+#vpl.vpl-hide{ opacity:0; visibility:hidden; pointer-events:none; }
+
+/* blue curtain is its own layer, so it can fade away while the logo is still flying to the header */
+#vpl .vpl-bg{ position:absolute; inset:0; background:radial-gradient(circle at 50% 45%,var(--vpl-bg) 0%,var(--vpl-bg-2) 100%); transition:opacity .6s ease; }
+#vpl.vpl-fly{ pointer-events:none; }
+#vpl.vpl-fly .vpl-bg{ opacity:0; }
+
+/* FLY-TO-HEADER: JS sets the transform on .vpl-wrap so the finished logo glides into the header logo spot */
+#vpl .vpl-wrap{ transition:transform .75s cubic-bezier(.65,0,.25,1), opacity .2s ease; will-change:transform; }
+#vpl.vpl-landed .vpl-wrap{ opacity:0; }
+html.vpl-lock, html.vpl-lock body{ overflow:hidden; }
+
+#vpl svg{ width:var(--vpl-size); height:auto; overflow:visible; filter:drop-shadow(0 6px 18px rgba(0,0,0,.35)); }
+#vpl svg *{ transform-box:fill-box; }
+
+/* ---------- STORY TIMELINE (seconds) ----------
+   0.00  shield: left half slides in from left, right half from right
+   0.25  head (the candidate) drops from the top and lands
+   0.45  white arm of V (the teacher) is drawn from the top downward from the left
+   0.70  orange arm of V sweeps up from the bottom = "selected" tick
+   1.00  graduation cap flies in from the top-right, lands, hops once
+   1.35  gold arc sweeps open
+   1.50  3 stars pop one by one
+   2.00  complete -> curtain fades
+------------------------------------------------ */
+
+/* navy shield body of the real logo: NOT shown during the story, it fades in only while the logo flies to the header
+   (so it also stays visible on a white header) */
+#vpl .vpl-fill{ opacity:0; transition:opacity .55s ease .1s; }
+#vpl.vpl-fly .vpl-fill{ opacity:1; }
+
+#vpl .vpl-shL{ opacity:0; animation:vpl-fromL .45s cubic-bezier(.2,.8,.2,1) 0s both; }
+#vpl .vpl-shR{ opacity:0; animation:vpl-fromR .45s cubic-bezier(.2,.8,.2,1) 0s both; }
+@keyframes vpl-fromL{ from{opacity:0; transform:translateX(-170px)} to{opacity:1; transform:none} }
+@keyframes vpl-fromR{ from{opacity:0; transform:translateX(170px)}  to{opacity:1; transform:none} }
+
+#vpl .vpl-head{ opacity:0; animation:vpl-drop .5s cubic-bezier(.3,.7,.4,1) .25s both; }
+@keyframes vpl-drop{
+  0%  { opacity:0; transform:translateY(-190px); }
+  15% { opacity:1; }
+  68% { transform:translateY(8px) scale(1.04,.94); }
+  84% { transform:translateY(-5px); }
+  100%{ opacity:1; transform:none; }
+}
+
+/* white arm (teacher): drawn from the top-left tip downward, mirror of the orange arm rising from the bottom */
+#vpl .vpl-leaf-mask{ stroke-dasharray:420; stroke-dashoffset:420; animation:vpl-draw .42s cubic-bezier(.5,0,.2,1) .45s both; }
+#vpl .vpl-leafg{ transform-origin:50% 0%; animation:vpl-pulse .3s ease-out .85s both; }
+
+/* orange arm: wiped open from the bottom tip upward, then a small pulse */
+#vpl .vpl-tick-mask{ stroke-dasharray:420; stroke-dashoffset:420; animation:vpl-draw .4s cubic-bezier(.5,0,.2,1) .7s both; }
+@keyframes vpl-draw{ from{stroke-dashoffset:420} to{stroke-dashoffset:0} }
+#vpl .vpl-blade{ transform-origin:50% 100%; animation:vpl-pulse .3s ease-out 1.08s both; }
+@keyframes vpl-pulse{
+  0%{ transform:scale(1); filter:brightness(1); }
+  45%{ transform:scale(1.06); filter:brightness(1.3); }
+  100%{ transform:scale(1); filter:brightness(1); }
+}
+
+/* graduation cap: arrives from the sky, lands on the head, little celebration hop */
+#vpl .vpl-cap{ opacity:0; transform-origin:50% 75%; animation:vpl-cap .8s linear 1s both; }
+@keyframes vpl-cap{
+  0%  { opacity:0; transform:translate(190px,-330px) rotate(55deg); animation-timing-function:cubic-bezier(.3,.6,.4,1); }
+  12% { opacity:1; }
+  50% { opacity:1; transform:translate(0,7px) rotate(-3deg);        animation-timing-function:ease-out; }
+  62% { transform:translate(10px,-34px) rotate(-14deg);             animation-timing-function:ease-in; }
+  82% { transform:translate(0,4px) rotate(2deg);                    animation-timing-function:ease-out; }
+  100%{ opacity:1; transform:none; }
+}
+#vpl .vpl-tassel{ transform-origin:50% 0%; animation:vpl-swing .95s ease-in-out 1.05s both; }
+@keyframes vpl-swing{
+  0%{transform:rotate(0)} 18%{transform:rotate(36deg)} 38%{transform:rotate(-30deg)}
+  58%{transform:rotate(22deg)} 76%{transform:rotate(-10deg)} 100%{transform:rotate(0)}
+}
+
+#vpl .vpl-arc{ opacity:0; transform-origin:50% 100%; animation:vpl-arc .3s ease-out 1.35s both; }
+@keyframes vpl-arc{ from{opacity:0; transform:scaleX(.1)} to{opacity:1; transform:none} }
+
+/* stars: pop one by one, then BLINK (only the stars) if the page is slow to load */
+#vpl .vpl-star{ transform-origin:center; opacity:0; }
+#vpl .vpl-s1{ animation:vpl-star .3s ease-out 1.5s both, vpl-blink .9s ease-in-out 2s infinite; }
+#vpl .vpl-s2{ animation:vpl-star .3s ease-out 1.6s both, vpl-blink .9s ease-in-out 2.3s infinite; }
+#vpl .vpl-s3{ animation:vpl-star .3s ease-out 1.7s both, vpl-blink .9s ease-in-out 2.6s infinite; }
+@keyframes vpl-star{
+  0%  { opacity:0; transform:scale(.2) rotate(-60deg); }
+  60% { opacity:1; transform:scale(1.45) rotate(8deg); filter:brightness(1.7) drop-shadow(0 0 10px #ffd34d); }
+  100%{ opacity:1; transform:none; filter:none; }
+}
+@keyframes vpl-blink{ 0%,100%{ opacity:1; transform:scale(1); filter:brightness(1.3) drop-shadow(0 0 8px #ffd34d); } 50%{ opacity:.12; transform:scale(.8); filter:none; } }
+
+/* ---------- EXTRA POLISH ---------- */
+#vpl .vpl-wrap{ display:flex; flex-direction:column; align-items:center; gap:clamp(12px,3vw,20px); position:relative; z-index:1; }
+
+/* warm golden glow behind the logo, appears as the cap lands */
+#vpl .vpl-bg::before{ content:""; position:absolute; --g:min(90vmin,900px); width:var(--g); height:var(--g); left:calc(50% - var(--g) / 2); top:calc(50% - var(--g) / 2); border-radius:50%;
+  background:radial-gradient(circle,rgba(245,184,28,.24) 0%,rgba(245,184,28,0) 62%);
+  opacity:0; animation:vpl-glow 1s ease-out 1.1s both; }
+@keyframes vpl-glow{ from{opacity:0; transform:scale(.6)} to{opacity:1; transform:scale(1)} }
+
+/* graduation confetti: bursts out of the cap the moment it lands on the head, then drifts down */
+#vpl .vpl-cf{ opacity:0; transform-origin:center; animation:vpl-cf .9s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes vpl-cf{
+  0%  { opacity:0; transform:translate(0,0) scale(.3); }
+  10% { opacity:1; }
+  50% { opacity:1; transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1); }
+  100%{ opacity:0; transform:translate(calc(var(--dx) * 1.2),calc(var(--dy) + 120px)) rotate(calc(var(--r) * 1.7)) scale(.9); }
+}
+
+/* light shine that sweeps over the finished logo (only on the logo shapes) */
+#vpl .vpl-shine{ opacity:0; animation:vpl-shine .6s ease-in-out 1.55s both; }
+@keyframes vpl-shine{
+  0%  { opacity:0; transform:translateX(0) skewX(-20deg); }
+  15% { opacity:1; }
+  85% { opacity:1; }
+  100%{ opacity:0; transform:translateX(900px) skewX(-20deg); }
+}
+
+/* tiny sparkles around the shield */
+#vpl .vpl-sp{ opacity:0; transform-origin:center; animation:vpl-sp .6s ease-out both; }
+#vpl .vpl-sp1{ animation-delay:1.6s; } #vpl .vpl-sp2{ animation-delay:1.75s; }
+#vpl .vpl-sp3{ animation-delay:1.9s; } #vpl .vpl-sp4{ animation-delay:1.7s; }
+@keyframes vpl-sp{
+  0%{ opacity:0; transform:scale(0) rotate(0); }
+  40%{ opacity:1; transform:scale(1.4) rotate(45deg); }
+  100%{ opacity:0; transform:scale(.4) rotate(90deg); }
+}
+
+
+@keyframes vpl-failsafe{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
+
+/* Accessibility: no motion -> final logo shown directly, then fade */
+@media (prefers-reduced-motion:reduce){
+  #vpl *{ animation:none !important; opacity:1 !important; transform:none !important; }
+  #vpl .vpl-tick-mask, #vpl .vpl-leaf-mask{ stroke-dashoffset:0; }
+  #vpl .vpl-cf, #vpl .vpl-shine, #vpl .vpl-sp{ display:none; }
+}
