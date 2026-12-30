@@ -350,6 +350,10 @@
                     class="sidebar-link {{ request()->routeIs('admin.email-templates.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
                     <i class="fas fa-envelope-open-text w-5 text-center"></i> Email Templates
                 </a>
+                <a href="{{ route('admin.analytics-settings.edit') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.analytics-settings.*') ? 'active' : '' }} px-4 py-2.5 rounded-lg flex items-center gap-3 text-sm">
+                    <i class="fas fa-chart-line w-5 text-center text-sky-400"></i> Google Analytics &amp; GTM
+                </a>
             </div>
 
             <!-- User Section -->

@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('partials.tracking-head')
     <title>@yield('title', 'Vedanta Placement Agency® — The Gold Standard in Education Recruitment')</title>
     <meta name="description"
         content="@yield('meta_description', 'Vedanta Placement Agency® connects educators and schools across India. Find top teaching jobs or hire expert educators with us.')">
@@ -237,6 +238,7 @@
 
 <body class="bg-secondary-bg text-text-dark {{ session()->has('impersonate_admin_id') && auth()->check() ? 'pt-10' : '' }}">
 
+    @include('partials.tracking-body')
     @include('partials.preloader')
 
     @if(session()->has('impersonate_admin_id') && auth()->check())
