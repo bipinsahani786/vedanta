@@ -726,6 +726,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('whatsapp-channel', [App\Http\Controllers\Admin\WhatsAppChannelController::class, 'edit'])->name('whatsapp-channel.edit');
     Route::put('whatsapp-channel', [App\Http\Controllers\Admin\WhatsAppChannelController::class, 'update'])->name('whatsapp-channel.update');
 
+    Route::get('analytics-settings', [App\Http\Controllers\Admin\AnalyticsSettingsController::class, 'edit'])->name('analytics-settings.edit');
+    Route::put('analytics-settings', [App\Http\Controllers\Admin\AnalyticsSettingsController::class, 'update'])->name('analytics-settings.update');
+
     // Refer & Earn Admin Management
     Route::get('/referrals/dashboard', [App\Http\Controllers\Admin\ReferralController::class, 'dashboard'])->name('referrals.dashboard');
     Route::get('/referrals', [App\Http\Controllers\Admin\ReferralController::class, 'index'])->name('referrals.index');
